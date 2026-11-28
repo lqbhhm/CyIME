@@ -86,6 +86,7 @@ object WindowsDevices {
         if (::context.isInitialized) return
         context = value.applicationContext
         DeviceHost.initialize(context)
+        ClipboardGroupSync.start(context)
         try {
             val list = prefs.getString("peers", null)?.let { stored ->
                 val array = JSONArray(requireNotNull(SecureValueCipher.decrypt(stored)))
@@ -237,7 +238,10 @@ object WindowsDevices {
                         if (failure == null) runCatching { markConnected(peer) }.onFailure {
                             _status.value = "已连接 ${peer.name}，新地址保存失败；稍后自动重试"
                         }
-                        if (failure == null) evaluate(peer, transport.lastStatus(peer)) else discoverBriefly()
+                        if (failure == null) {
+                            evaluate(peer, transport.lastStatus(peer))
+                            ClipboardGroupSync.syncNow(peer)
+                        } else discoverBriefly()
                         // On another network the active device is gone: try the other saved ones.
                         if (failure != null) switchToReachable(peer)?.let { other ->
                             failures = 0; activeFailures = 0

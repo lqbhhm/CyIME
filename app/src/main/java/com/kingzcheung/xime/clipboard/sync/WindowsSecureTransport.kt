@@ -108,15 +108,16 @@ class WindowsSecureTransport internal constructor(
             if (etag != null) request.header("If-None-Match", "\"$etag\"")
             if (body != null) {
                 val payload = body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                if (path == "/api/clipboard") request.put(payload) else request.post(payload)
+                if (path == "/api/clipboard" || path == ClipboardGroupSync.PATH) request.put(payload) else request.post(payload)
             }
+            val maxResponseBytes = if (path == ClipboardGroupSync.PATH) ClipboardGroupSync.MAX_BODY_BYTES.toLong() else 262144L
             try {
                 return client.newCall(request.build()).execute().use { response ->
                     val source = response.body?.source()
                     val buffer = okio.Buffer()
                     if (source != null) {
-                        while (buffer.size <= 262144 && source.read(buffer, minOf(8192, 262145 - buffer.size)) != -1L) { }
-                        require(buffer.size <= 262144) { "电脑响应过大" }
+                        while (buffer.size <= maxResponseBytes && source.read(buffer, minOf(8192L, maxResponseBytes + 1 - buffer.size)) != -1L) { }
+                        require(buffer.size <= maxResponseBytes) { "电脑响应过大" }
                     }
                     val text = buffer.readUtf8()
                     response.code to if (text.isBlank()) null else JSONObject(text)

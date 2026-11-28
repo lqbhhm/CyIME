@@ -337,7 +337,8 @@ object DeviceHost {
             line.indexOf(':').takeIf { it > 0 }?.let { line.substring(0, it).trim().lowercase() to line.substring(it + 1).trim() }
         }.toMap()
         val length = headers["content-length"]?.toIntOrNull() ?: 0
-        if (length !in 0..MAX_BODY) { write(output, Response(413)); return }
+        val maxBody = if (parts[1] == ClipboardGroupSync.PATH) ClipboardGroupSync.MAX_BODY_BYTES else MAX_BODY
+        if (length !in 0..maxBody) { write(output, Response(413)); return }
         val body = ByteArray(length).also { buffer ->
             var read = 0
             while (read < length) { val n = input.read(buffer, read, length - read); if (n < 0) return; read += n }
@@ -433,6 +434,17 @@ object DeviceHost {
                         ClipboardManager.getInstance(context).copyReceivedToSystemClipboard(incoming.text)
                 }
                 Response(200, json(incoming, ClipboardClock.stampOf(incoming.hash) ?: stamp), incoming.hash)
+            }
+            method == "GET" && path == ClipboardGroupSync.PATH -> {
+                val snap = runBlocking(Dispatchers.IO) { ClipboardGroupSync.snapshot(context) }
+                val hash = snap.getString("hash")
+                val match = headers["if-none-match"]?.trim('"')
+                if (match == hash) Response(304, etag = hash) else Response(200, snap, hash)
+            }
+            method == "PUT" && path == ClipboardGroupSync.PATH -> {
+                val payload = JSONObject(body.toString(Charsets.UTF_8))
+                val merged = runBlocking(Dispatchers.IO) { ClipboardGroupSync.merge(context, payload) }
+                Response(200, merged, merged.getString("hash"))
             }
             // 已配对设备发来的短信验证码：写进剪贴板标成验证码（不进历史、不转发），到时清掉。
             method == "POST" && path == VerificationCodeRelay.PATH -> {
