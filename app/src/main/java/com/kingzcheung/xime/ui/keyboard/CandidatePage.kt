@@ -1,7 +1,11 @@
 package com.kingzcheung.xime.ui.keyboard
 
 import com.kingzcheung.xime.ui.theme.KeyShapes
+import com.kingzcheung.xime.ui.theme.LiquidGlass
 import com.kingzcheung.xime.ui.theme.VisualStyles
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
+import com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
 import com.kingzcheung.xime.ui.theme.visualMaterial
 
 import androidx.compose.foundation.background
@@ -288,12 +292,28 @@ private fun CandidatePageContent(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     var railListHeightPx by remember { mutableIntStateOf(0) }
+                    val railCorner = LocalKeyCornerRadius.current
+                    val honorRailGlass = honorNativeLiquidKeysActive(glass.enabled)
+                    val liquidRail = !honorRailGlass && glass.enabled &&
+                        LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+                    val railContainerCap = Modifier
+                        .clip(RoundedCornerShape(railCorner))
+                        .background(
+                            if (honorRailGlass) Color.Transparent
+                            else frostedKeyColor(keyBg, state.textColor, glass)
+                        )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(3f)
                             .testTag("expanded-pinyin-options")
                             .onSizeChanged { railListHeightPx = it.height }
+                            .honorKeyGlassSlot(honorRailGlass, railCorner)
+                            .then(
+                                if (liquidRail) Modifier.liquidGlassCap(railContainerCap, railCorner)
+                                else if (honorRailGlass) railContainerCap
+                                else Modifier
+                            )
                     ) {
                         if (railItems.size <= 4) {
                             railItems.forEachIndexed { index, item ->
@@ -313,6 +333,7 @@ private fun CandidatePageContent(
                                     isPinyin = isPinyinRail,
                                     approximate = isPinyinRail && state.railPinyinNear.getOrNull(index) == true,
                                     fitTo = if (isPinyinRail) railItems else emptyList(),
+                                    transparentBase = honorRailGlass || liquidRail,
                                 )
                             }
                         } else {
@@ -338,6 +359,7 @@ private fun CandidatePageContent(
                                         isPinyin = isPinyinRail,
                                         approximate = isPinyinRail && state.railPinyinNear.getOrNull(index) == true,
                                         fitTo = if (isPinyinRail) railItems else emptyList(),
+                                        transparentBase = honorRailGlass || liquidRail,
                                     )
                                 }
                             }
@@ -772,6 +794,7 @@ private fun CandidateRailSymbolKey(
     approximate: Boolean = false,
     /** 同一栏的全部读音，整栏一个字号（见 [FittedRailText]）。 */
     fitTo: List<String> = emptyList(),
+    transparentBase: Boolean = false,
 ) {
     val cornerRadius = LocalKeyCornerRadius.current
     val shape = RoundedCornerShape(
@@ -792,11 +815,17 @@ private fun CandidateRailSymbolKey(
                 onClick { onClick(); true }
             }
             .clip(shape)
-            .background(frostedKeyColor(
-                keyBg, textColor, LocalKeyboardInputPreferences.current.frostedGlass,
-                legacyStateColor = if (isPressed) keyBg.copy(alpha = 0.7f) else keyBg,
-                pressed = isPressed,
-            ))
+            .background(
+                if (transparentBase) {
+                    if (isPressed) textColor.copy(alpha = 0.14f) else Color.Transparent
+                } else {
+                    frostedKeyColor(
+                        keyBg, textColor, LocalKeyboardInputPreferences.current.frostedGlass,
+                        legacyStateColor = if (isPressed) keyBg.copy(alpha = 0.7f) else keyBg,
+                        pressed = isPressed,
+                    )
+                }
+            )
             .tolerantClick(
                 showRipple = false,
                 interactionSource = interactionSource,
@@ -820,7 +849,7 @@ private fun CandidateRailSymbolKey(
                 }
             } else {
                 FittedRailText(text, if (approximate) approximateRailColor(textColor) else textColor,
-                    if (isPinyin) 13.sp else 16.sp, FontWeight.Normal, approximate,
+                    if (isPinyin) 13.sp else 18.sp, if (isPinyin) FontWeight.Normal else FontWeight.SemiBold, approximate,
                     if (isPinyin) railWidth - 12.dp else null, meaning, fitTo = fitTo)
             }
         }
@@ -842,6 +871,28 @@ private fun RailKey(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
+    val resolvedCorner = KeyShapes.current.radius(cornerRadius)
+    val honorGlass = honorNativeLiquidKeysActive(frostedGlass.enabled)
+    val liquidGlass = !honorGlass && frostedGlass.enabled &&
+        LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+    val capBg = when {
+        honorGlass -> if (isPressed && enabled) textColor.copy(alpha = 0.14f) else Color.Transparent
+        else -> frostedKeyColor(
+            keyBg, textColor, frostedGlass,
+            legacyStateColor = when {
+                !enabled -> keyBg.copy(alpha = 0.4f)
+                isPressed -> keyBg.copy(alpha = 0.7f)
+                else -> keyBg
+            },
+            pressed = isPressed,
+            opacityScale = opacityScale * if (enabled) 1f else 0.4f,
+        )
+    }
+    val capModifier = Modifier
+        .clip(RoundedCornerShape(resolvedCorner))
+        .background(capBg)
+        .visualMaterial(VisualStyles.current, cornerRadius)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -854,18 +905,8 @@ private fun RailKey(
                 interactionSource = interactionSource, onClick = onClick,
             )
             .padding(visualPadding)
-            .clip(RoundedCornerShape(KeyShapes.current.radius(cornerRadius)))
-            .background(frostedKeyColor(
-                keyBg, textColor, LocalKeyboardInputPreferences.current.frostedGlass,
-                legacyStateColor = when {
-                    !enabled -> keyBg.copy(alpha = 0.4f)
-                    isPressed -> keyBg.copy(alpha = 0.7f)
-                    else -> keyBg
-                },
-                pressed = isPressed,
-                opacityScale = opacityScale * if (enabled) 1f else 0.4f,
-            ))
-            .visualMaterial(VisualStyles.current, cornerRadius),
+            .honorKeyGlassSlot(honorGlass, resolvedCorner)
+            .then(if (liquidGlass) Modifier.liquidGlassCap(capModifier, resolvedCorner) else capModifier),
         contentAlignment = Alignment.Center,
         content = content
     )
@@ -905,10 +946,20 @@ private fun CandidatePagingButton(
 @Composable
 private fun SizedExpandedLeftRail(state: CandidatePageState, callbacks: CandidatePageCallbacks,
     items: List<String>, keyBg: Color, modifier: Modifier) {
+    val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
+    val railCorner = LocalKeyCornerRadius.current
+    val honorRailGlass = honorNativeLiquidKeysActive(frostedGlass.enabled)
+    val liquidRail = !honorRailGlass && frostedGlass.enabled &&
+        LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+    val railCap = Modifier
+        .clip(RoundedCornerShape(railCorner))
+        .background(if (honorRailGlass) Color.Transparent else frostedKeyColor(keyBg, state.textColor, frostedGlass))
     Column(modifier) {
-        BoxWithConstraints(Modifier.weight(3f).fillMaxWidth().padding(scaledKeyVisualPadding())
-            .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
-            .background(frostedKeyColor(keyBg, state.textColor, LocalKeyboardInputPreferences.current.frostedGlass))) {
+        BoxWithConstraints(
+            Modifier.weight(3f).fillMaxWidth().padding(scaledKeyVisualPadding())
+                .honorKeyGlassSlot(honorRailGlass, railCorner)
+                .then(if (liquidRail) Modifier.liquidGlassCap(railCap, railCorner) else railCap)
+        ) {
             val metrics = t9CandidateMetrics(maxWidth.value, maxHeight.value, LocalDensity.current.fontScale,
                 rememberCandidateTextSize().toFloat(), keyContentScale(maxWidth.value, maxHeight.value / 4f))
             val sample = androidx.compose.ui.text.rememberTextMeasurer().measure(if (state.choosingMergedLetter) "W" else "shuang",
@@ -926,7 +977,8 @@ private fun SizedExpandedLeftRail(state: CandidatePageState, callbacks: Candidat
                         else callbacks.onCommitText?.invoke(item)
                     }, onPress = { callbacks.onKeyPressDown?.invoke(item) }, textColor = state.textColor,
                         backgroundColor = keyBg, accentColor = state.railAccentColor,
-                        fontSize = if (pinyin) metrics.pinyinFontSizeSp.sp else font,
+                        fontSize = if (pinyin) metrics.pinyinFontSizeSp.sp else (font.value * 1.45f).coerceIn(17f, 22f).sp,
+                        fontWeight = if (pinyin) FontWeight.Normal else FontWeight.SemiBold,
                         isSelected = index == state.railSelectedPinyinIndex,
                         approximate = state.railPinyinNear.getOrNull(index) == true, fitWidth = pinyin,
                         fitTo = if (pinyin) items else emptyList(),

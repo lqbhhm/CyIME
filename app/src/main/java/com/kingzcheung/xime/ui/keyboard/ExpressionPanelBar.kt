@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -40,8 +42,14 @@ internal fun ExpressionPanelBar(
         leadingTabs()
         Box(Modifier.width(1.dp).height(16.dp).background(textColor.copy(alpha = .16f)))
         categories()
-        Box(Modifier.size(PanelCategoryHeight).testTag("expression-delete").clip(RoundedCornerShape(8.dp))
-            .background(textColor.copy(alpha = .12f))
+        val liquidExpr = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+        val deleteCap = Modifier.clip(RoundedCornerShape(8.dp))
+            .background(textColor.copy(alpha = if (liquidExpr) .06f else .12f))
+        Box(Modifier.size(PanelCategoryHeight).testTag("expression-delete")
+            .then(
+                if (liquidExpr) Modifier.liquidGlassCap(deleteCap, 8.dp)
+                else deleteCap
+            )
             .combinedClickable(role = Role.Button, onClick = onDelete, onLongClick = onDeleteFace,
                 onLongClickLabel = if (onDeleteFace != null) "删除整个颜文字" else null),
             contentAlignment = Alignment.Center) {
@@ -53,8 +61,14 @@ internal fun ExpressionPanelBar(
 @Composable
 internal fun ExpressionTab(label: String, chosen: Boolean, textColor: Color, accentColor: Color,
     modifier: Modifier = Modifier, description: String = label, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = PanelCategoryHeight).widthIn(min = 28.dp).clip(RoundedCornerShape(8.dp))
-        .background(if (chosen) accentColor.copy(alpha = .22f) else Color.Transparent)
+    val liquidTab = chosen && com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+    val tabCap = Modifier.clip(RoundedCornerShape(8.dp))
+        .background(if (chosen) accentColor.copy(alpha = if (liquidTab) .28f else .22f) else Color.Transparent)
+    Box(modifier.heightIn(min = PanelCategoryHeight).widthIn(min = 28.dp)
+        .then(
+            if (liquidTab) Modifier.liquidGlassCap(tabCap, 8.dp)
+            else tabCap
+        )
         .semantics { selected = chosen; contentDescription = description }
         .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 6.dp, vertical = PanelCategoryVerticalPadding),
         contentAlignment = Alignment.Center) {

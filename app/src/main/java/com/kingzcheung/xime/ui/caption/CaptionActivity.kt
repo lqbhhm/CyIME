@@ -48,7 +48,13 @@ class CaptionActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         val radius = (glass.blurRadiusDp * resources.displayMetrics.density).toInt()
         if (radius <= 0) return
-        if (AndroidPlatform.windowBlur && windowManager.isCrossWindowBlurEnabled) window.setBackgroundBlurRadius(radius)
+        if (com.kingzcheung.xime.ui.theme.HonorWindowBlur.usableFor(this)) {
+            window.decorView.post {
+                val root = window.decorView as? android.view.ViewGroup ?: return@post
+                val effect = com.kingzcheung.xime.ui.theme.HonorWindowBlur.createEffectLayout(this, 0f) ?: return@post
+                root.addView(effect, 0)
+            }
+        } else if (AndroidPlatform.windowBlur && windowManager.isCrossWindowBlurEnabled) window.setBackgroundBlurRadius(radius)
         else if (com.kingzcheung.xime.ui.theme.SamsungWindowBlur.isAvailable)
             window.decorView.post { com.kingzcheung.xime.ui.theme.SamsungWindowBlur.apply(window.decorView, radius, 0f) }
     }

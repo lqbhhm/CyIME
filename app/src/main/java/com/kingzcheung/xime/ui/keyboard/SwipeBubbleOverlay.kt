@@ -39,16 +39,25 @@ internal val LocalFloatingKeyboardRotation = compositionLocalOf { 0f }
 @Composable
 internal fun KeyboardSwipeBubbleOverlay(controller: SwipeBubbleController, background: Color,
     text: Color, accent: Color, keyboardWidth: Float) {
-    val pressBubble = LocalKeyboardInputPreferences.current.showPressBubble
+    val prefs = LocalKeyboardInputPreferences.current
+    val pressBubble = prefs.showPressBubble
+    val frostedGlass = prefs.frostedGlass
+    val glassRim = frostedGlass.enabled &&
+        com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+    val bubbleBackground = if (frostedGlass.enabled) {
+        val frosted = frostedKeyColor(background, text, frostedGlass)
+        frosted.copy(alpha = frosted.alpha.coerceAtLeast(0.36f))
+    } else background
     if (pressBubble) {
-        PressBubbleLayer(controller, background, text, accent, keyboardWidth)
+        PressBubbleLayer(controller, bubbleBackground, text, accent, keyboardWidth, glassRim = glassRim)
     }
     val choosing by remember(controller) { derivedStateOf { controller.state.isSwiping || controller.state.isLongPress } }
     val data = if (choosing) {
         val state = controller.state
         val bounds = controller.keyBounds
-        rememberSwipeBubbleDrawData(state, bounds, background, text, accent,
-            if (state.isSwiping || state.isPressed) bounds.width else 0f, keyboardWidth)
+        rememberSwipeBubbleDrawData(state, bounds, bubbleBackground, text, accent,
+            if (state.isSwiping || state.isPressed) bounds.width else 0f, keyboardWidth,
+            glassRim = glassRim)
     } else null
     ChoiceBubbleHost(data, grownFromPressBubble = pressBubble)
 }

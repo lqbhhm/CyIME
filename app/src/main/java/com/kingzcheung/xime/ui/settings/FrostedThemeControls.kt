@@ -94,5 +94,5 @@ private fun rememberCrossWindowBlurAvailable(): Boolean {
             if (registered) runCatching { manager?.removeCrossWindowBlurEnabledListener(listener) }
         }
     }
-    return available || SamsungWindowBlur.isAvailable
+    return available || SamsungWindowBlur.isAvailable || com.kingzcheung.xime.ui.theme.HonorWindowBlur.isSupported(context)
 }

@@ -45,3 +45,9 @@
     public static void main(java.lang.String[]);
     native <methods>;
 }
+
+# 荣耀通透控件能力 SDK（内部通过反射/系统扩展类调用 MagicOS 原生渲染）
+-keep class com.hihonor.uikit.transparency.** { *; }
+-dontwarn com.hihonor.**
+-dontwarn hihonor.**
+-dontwarn com.honor.**

@@ -130,12 +130,23 @@ internal fun CompactActionMenu(
             val origin = TransformOrigin(
                 ((anchor.center.x - placement.left) / placement.width.coerceAtLeast(1f)).coerceIn(0f, 1f),
                 ((anchor.center.y - placement.top) / placement.height.coerceAtLeast(1f)).coerceIn(0f, 1f))
-            Surface(Modifier.cyPopupEnter(origin).testTag(tag), shape = CompactMenuStyle.Shape,
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val honorGlass = glass.enabled && remember(context) { com.kingzcheung.xime.ui.theme.HonorWindowBlur.usableFor(context) }
+            com.kingzcheung.xime.ui.theme.HonorGlassContainer(
+                enabled = honorGlass,
+                cornerRadius = CompactMenuStyle.CornerRadius,
+                widgetSize = com.hihonor.uikit.transparency.api.HnWidgetSize.SMALL,
+                interactive = true,
+                blurMode = com.hihonor.uikit.transparency.window.WindowBlurManager.BLUR_MODE_ONLY_VIEW,
+                modifier = Modifier.cyPopupEnter(origin),
+            ) {
+            Surface(Modifier.testTag(tag), shape = CompactMenuStyle.Shape,
                 // This overlay covers existing records, so it is opaque; it uses the keyboard palette so
                 // it matches the keys of every theme instead of a (possibly white) Material surface.
-                color = palette?.key?.copy(alpha = 1f)
+                // 荣耀通透设备上由外层 HnVisualEffectLayout 渲染原生通透材质，Surface 保持透明避免遮挡。
+                color = if (honorGlass) Color.Transparent else palette?.key?.copy(alpha = 1f)
                     ?: if (glass.enabled) colors.surface.copy(alpha = 1f) else colors.surfaceContainerHigh,
-                shadowElevation = CompactMenuStyle.Elevation, tonalElevation = 0.dp) {
+                shadowElevation = if (honorGlass) 0.dp else CompactMenuStyle.Elevation, tonalElevation = 0.dp) {
                 Column(Modifier.testTag(surfaceTag)
                     .verticalScroll(rememberScrollState()).padding(vertical = CompactMenuStyle.SurfacePadding)) {
                     listOfNotNull(title, message).forEachIndexed { index, text ->
@@ -149,6 +160,7 @@ internal fun CompactActionMenu(
                             icon = entry.icon, enabled = entry.enabled, tint = entry.tint ?: menuText)
                     }
                 }
+            }
             }
         }, modifier = Modifier.matchParentSize()) { measurables, constraints ->
             val widthPx = placement.width.roundToInt().coerceAtLeast(1)

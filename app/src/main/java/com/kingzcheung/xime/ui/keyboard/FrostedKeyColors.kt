@@ -157,6 +157,9 @@ internal fun FrostedGlassConfig.legibleOver(
 /** 当前主题的字母键与功能键都参与检查。白色玻璃先把底色补到 [WHITE_GLASS_PANEL_OPACITY]。 */
 internal fun FrostedGlassConfig.legibleForTheme(themeId: String, isDark: Boolean): FrostedGlassConfig {
     if (!enabled) return this
+    // 自定义图片背景不再覆盖未知纯白/纯黑宿主，直接尊重用户的按键不透明度设置，
+    // 避免把按键不透明度拉低后仍被强行补厚而在液态玻璃键帽中间留下一块暗底。
+    if (themeId == com.kingzcheung.xime.ui.theme.CustomImageTheme.ID) return normalized()
     val palette = com.kingzcheung.xime.ui.theme.resolveKeyboardPalette(themeId, isDark)
     return whiteGlassPanel(!isDark && palette.isWhiteGlass()).legibleOver(palette.background,
         listOf(palette.key to palette.text, palette.function to palette.functionText))

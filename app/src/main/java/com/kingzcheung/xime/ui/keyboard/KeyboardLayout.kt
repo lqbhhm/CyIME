@@ -3,7 +3,9 @@ package com.kingzcheung.xime.ui.keyboard
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import com.kingzcheung.xime.ui.theme.VisualStyles
 import com.kingzcheung.xime.ui.theme.visualMaterial
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
 import com.kingzcheung.xime.ui.theme.liquidGlassCap
+import com.kingzcheung.xime.ui.theme.liquidGlassEdge
 
 import android.annotation.SuppressLint
 import android.widget.Toast
@@ -2029,10 +2031,25 @@ internal fun ShiftCapsKeyButton(
             .padding(scaledKeyVisualPadding())
             // 键缝动效：Shift 自己按下不画线，只登记位置，大写出现时从它扩开。
             .then(keyGapLightSource(GapLightKind.NONE, caseAnchor = true))
-            .then(if (liquidCap) Modifier.liquidGlassCap(shadowModifier.clip(keyClipShape).background(colors.background), keyCornerRadius)
-                else (if (honeycombEdge != null) Modifier.honeycombCap() else shadowModifier)
-                    .clip(keyClipShape)
-                    .background(colors.background).visualMaterial(VisualStyles.current, keyCornerRadius, com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED)),
+            .let { mod ->
+                val honorShiftGlass = honeycombEdge == null &&
+                    com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
+                val shiftStrength = if (honorShiftGlass) {
+                    com.kingzcheung.xime.ui.theme.LiquidGlass.strength(androidx.compose.ui.platform.LocalContext.current)
+                } else null
+                mod.honorKeyGlassSlot(honorShiftGlass, keyCornerRadius).then(when {
+                    honorShiftGlass -> {
+                        val base = Modifier.clip(keyClipShape).background(Color.Transparent)
+                        if (shiftStrength != com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STANDARD) {
+                            base.liquidGlassEdge(keyCornerRadius)
+                        } else base
+                    }
+                    liquidCap -> Modifier.liquidGlassCap(shadowModifier.clip(keyClipShape).background(colors.background), keyCornerRadius)
+                    else -> (if (honeycombEdge != null) Modifier.honeycombCap() else shadowModifier)
+                        .clip(keyClipShape)
+                        .background(colors.background).visualMaterial(VisualStyles.current, keyCornerRadius, com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED)
+                })
+            },
         contentAlignment = Alignment.Center
     ) {
         // 空心箭头＝小写，实心＝下一个字母大写，实心加底横线＝大写锁定。

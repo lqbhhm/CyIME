@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 import com.kingzcheung.xime.ui.theme.VisualStyles
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
 import com.kingzcheung.xime.ui.theme.visualMaterial
 
 private data class EditorKeyShadow(
@@ -215,9 +216,15 @@ fun EditKeyboardLayout(
                             }
                         }
                     }
+                    val padRadius = padDiameter / 2 - inset
+                    val padLiquid = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+                    val padCap = Modifier.clip(CircleShape).background(padColor)
                     Box(Modifier.align(Alignment.Center).size(padDiameter).padding(inset)
-                        .testTag("editor-direction-pad").clip(CircleShape).background(padColor)
-                        .visualMaterial(VisualStyles.current, padDiameter / 2 - inset))
+                        .testTag("editor-direction-pad")
+                        .then(
+                            if (padLiquid) Modifier.liquidGlassCap(padCap, padRadius)
+                            else padCap.visualMaterial(VisualStyles.current, padRadius)
+                        ))
                     Box(Modifier.align(Alignment.Center).size(padDiameter).testTag("editor-pad-controls")) {
                         val labelDistance = padDiameter / 3
                         listOf("up", "right", "down", "left").forEach { direction ->

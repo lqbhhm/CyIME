@@ -1,5 +1,8 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -525,16 +528,23 @@ private fun T9KeyboardContent(
                 .weight(NineGridFrame.SIDE).testTag("t9-left-rail"),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
+            val t9RailCorner = LocalKeyCornerRadius.current
+            val honorT9RailGlass = com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
+            val liquidT9Rail = !honorT9RailGlass && frostedGlass.enabled &&
+                com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+            val t9RailCap = Modifier
+                .then(if (honorT9RailGlass) Modifier else candidateShadowModifier)
+                .clip(RoundedCornerShape(t9RailCorner))
+                .background(if (honorT9RailGlass) Color.Transparent else frostedKeyColor(keyBackgroundColor, keyTextColor, frostedGlass))
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxHeight()
                     .weight(NineGridFrame.SIDE_PANEL_ROWS)
                     .padding(scaledKeyVisualPadding())
+                    .honorKeyGlassSlot(honorT9RailGlass, t9RailCorner)
                     // 键缝动效：左边这块面板不是键，按它不画；登记位置是为了线能绕着它走、半透明时光不从它底下透出来。
                     .then(keyGapLightSource(GapLightKind.NONE))
-                    .then(candidateShadowModifier)
-                    .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
-                    .background(frostedKeyColor(keyBackgroundColor, keyTextColor, frostedGlass))
+                    .then(if (liquidT9Rail) Modifier.liquidGlassCap(t9RailCap, t9RailCorner) else t9RailCap)
             ) {
                 val showCandidates = controller.leftPanelState != T9InputController.LeftPanelState.IDLE
                 // 左栏只关心高亮候选的第一个音节：只读这一项，候选换了但音节没变（多数按键）时左栏不跟着重组。
@@ -595,8 +605,9 @@ private fun T9KeyboardContent(
                             textColor = keyTextColor,
                             backgroundColor = keyBackgroundColor,
                             accentColor = accentColor,
-                            // 读音和候选字一样大，每个各自缩到放得下；符号列表小一号。
-                            fontSize = (if (option != null) metrics.pinyinFontSizeSp else candidateFontSize).sp,
+                            // 读音和候选字一样大，每个各自缩到放得下；标点符号适当放大并加粗，避免在玻璃背景下偏小难辨。
+                            fontSize = (if (option != null) metrics.pinyinFontSizeSp else (candidateFontSize * 1.45f).coerceIn(17f, 22f)).sp,
+                            fontWeight = if (option != null) FontWeight.Normal else FontWeight.SemiBold,
                             isSelected = isSelected,
                             approximate = option?.near == true,
                             fitWidth = option != null,
@@ -1126,6 +1137,7 @@ internal fun T9CandidateItem(
     accentColor: Color = Color(0xFF1A73E8),
     modifier: Modifier = Modifier,
     fontSize: androidx.compose.ui.unit.TextUnit = 13.sp,
+    fontWeight: FontWeight = FontWeight.Normal,
     isSelected: Boolean = false,
     preserveWidth: Boolean = false,
     /** 相近读音（模糊音、纠错）：下划线、颜色浅一些，不再在前面加 ≈（用户 11-13）。 */
@@ -1174,7 +1186,7 @@ internal fun T9CandidateItem(
             }
         } else {
             FittedRailText(shown, if (approximate) approximateRailColor(textColor) else textColor, fontSize,
-                FontWeight.Normal, approximate, if (fitWidth) available else null, modifierWithMeaning, fitTo = fitTo)
+                fontWeight, approximate, if (fitWidth) available else null, modifierWithMeaning, fitTo = fitTo)
         }
     }
 }
@@ -1346,6 +1358,8 @@ internal fun ResetKey(
         } else Modifier
     }
 
+    val honorKeyGlass = com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
+    val t9CornerRadius = LocalKeyCornerRadius.current
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -1359,9 +1373,10 @@ internal fun ResetKey(
                 }, onTap = { currentOnClick() })
             }
             .padding(scaledKeyVisualPadding())
-            .keyGlow(Modifier.then(shadowModifier)
+            .honorKeyGlassSlot(honorKeyGlass, t9CornerRadius)
+            .keyGlow(Modifier.then(if (honorKeyGlass) Modifier else shadowModifier)
             .clip(shape)
-            .background(frostedKeyColor(
+            .background(if (honorKeyGlass) Color.Transparent else frostedKeyColor(
                 backgroundColor, textColor, frostedGlass,
                 legacyStateColor = if (isPressed) backgroundColor.copy(alpha = 0.7f) else backgroundColor,
                 pressed = isPressed,

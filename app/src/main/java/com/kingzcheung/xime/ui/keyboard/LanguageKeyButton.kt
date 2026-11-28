@@ -445,7 +445,8 @@ private fun rememberLanguageMenuBlurAvailable(): Boolean {
     val context = LocalContext.current
     return remember(context) {
         AndroidPlatform.windowBlur && runCatching {
-            context.getSystemService(android.view.WindowManager::class.java)?.isCrossWindowBlurEnabled == true ||
+            com.kingzcheung.xime.ui.theme.HonorWindowBlur.usableFor(context) ||
+                context.getSystemService(android.view.WindowManager::class.java)?.isCrossWindowBlurEnabled == true ||
                 com.kingzcheung.xime.ui.theme.SamsungWindowBlur.usableFor(context)
         }.getOrDefault(false)
     }

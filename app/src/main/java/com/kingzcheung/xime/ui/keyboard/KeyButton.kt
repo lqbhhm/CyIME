@@ -1,6 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
 import com.kingzcheung.xime.ui.theme.KeyShapes
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -214,15 +215,17 @@ fun KeyButton(
         )
     }
     
+        val honorKeyGlass = com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
         BoxWithConstraints(
             modifier = modifier
                 .fillMaxHeight()
                 .fillMaxWidth()
                 .pointerInput(Unit) { detectExclusiveKeyGestures { currentActions } }
             .padding(scaledKeyVisualPadding())
-            .keyGlow(Modifier.then(shadowModifier)
+            .honorKeyGlassSlot(honorKeyGlass, keyCornerRadius)
+            .keyGlow(Modifier.then(if (honorKeyGlass) Modifier else shadowModifier)
             .clip(keyClipShape)
-            .background(frostedKeyColor(
+            .background(if (honorKeyGlass) Color.Transparent else frostedKeyColor(
                 backgroundColor, textColor, frostedGlass,
                 legacyStateColor = if (isPressed) darkenColor(backgroundColor, 0.2f)
                 else if (isHighlighted) backgroundColor.copy(alpha = 0.8f)
@@ -707,6 +710,7 @@ fun SwipeableKeyButton(
     val keyClipShape = remember(keyCornerRadius, hexagonal) { if (hexagonal) HexagonShape else RoundedCornerShape(keyCornerRadius) }
     val keyLabelFontFamily = AppFonts.keyLabelFontFamily
     val keyFontFamily = AppFonts.keyFontFamily
+    val honorKeyGlass = !hexagonal && com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
 
     BoxWithConstraints(
         modifier = modifier
@@ -735,9 +739,10 @@ fun SwipeableKeyButton(
             }
             .padding(scaledKeyVisualPadding())
             .then(if (hexagonal) Modifier.honeycombCap() else Modifier)
-            .keyGlow(Modifier.then(shadowModifier)
+            .honorKeyGlassSlot(honorKeyGlass, keyCornerRadius)
+            .keyGlow(Modifier.then(if (honorKeyGlass) Modifier else shadowModifier)
             .clip(keyClipShape)
-            .background(frostedKeyColor(
+            .background(if (honorKeyGlass) Color.Transparent else frostedKeyColor(
                 resolvedBackground, if (frostedGlass.enabled) textColor else resolvedText, frostedGlass,
                 legacyStateColor = if (pressedLook) resolvedBackground.copy(alpha = 0.7f)
                 else if (isHighlighted) resolvedBackground.copy(alpha = 0.8f)
@@ -1107,18 +1112,22 @@ fun IconKeyButton(
                 )
             }
             .padding(scaledKeyVisualPadding())
-            .keyGlow(Modifier.then(shadowModifier)
-            .clip(keyClipShape)
-            .background(frostedKeyColor(
-                backgroundColor, iconColor, frostedGlass,
-                legacyStateColor = if (isPressed) darkenColor(backgroundColor, 0.1f)
-                else if (isHighlighted) darkenColor(backgroundColor, 0.2f)
-                else backgroundColor,
-                pressed = isPressed, highlighted = isHighlighted,
-                opacityScale = glassFunctionKeyScale(backgroundColor),
-                functionDepth = glassFunctionKeyDepth(backgroundColor),
-            )), materialLevel = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED, gapLight = gapLight,
-                gapLightTrigger = gapLightTrigger),
+            .let { mod ->
+                val honorIconGlass = com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
+                mod.honorKeyGlassSlot(honorIconGlass, keyCornerRadius)
+                    .keyGlow(Modifier.then(if (honorIconGlass) Modifier else shadowModifier)
+                    .clip(keyClipShape)
+                    .background(if (honorIconGlass) Color.Transparent else frostedKeyColor(
+                        backgroundColor, iconColor, frostedGlass,
+                        legacyStateColor = if (isPressed) darkenColor(backgroundColor, 0.1f)
+                        else if (isHighlighted) darkenColor(backgroundColor, 0.2f)
+                        else backgroundColor,
+                        pressed = isPressed, highlighted = isHighlighted,
+                        opacityScale = glassFunctionKeyScale(backgroundColor),
+                        functionDepth = glassFunctionKeyDepth(backgroundColor),
+                    )), materialLevel = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED, gapLight = gapLight,
+                    gapLightTrigger = gapLightTrigger)
+            },
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -1282,12 +1291,18 @@ fun SwipeableIconKeyButton(
             }
             .padding(visualPadding ?: scaledKeyVisualPadding())
             .then(if (honeycombEdge != null) Modifier.honeycombCap() else Modifier)
-            .keyGlow(Modifier.then(if (honeycombEdge != null) Modifier else shadowModifier)
-            .clip(keyClipShape)
-            .background(feedbackColors.background)
-            .keyHeldHighlight(isPressed && feedback == KeyFlickFeedback.NORMAL), materialLevel = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED,
-                glowVisibility = if (feedback == KeyFlickFeedback.NORMAL) 1f else 1f - (flickPreview?.progress ?: 0f),
-                gapLight = gapLight)
+            .let { mod ->
+                val honorFnGlass = honeycombEdge == null && feedback == KeyFlickFeedback.NORMAL &&
+                    com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
+                mod.honorKeyGlassSlot(honorFnGlass, keyCornerRadius)
+                    .keyGlow(Modifier.then(if (honeycombEdge != null || honorFnGlass) Modifier else shadowModifier)
+                    .clip(keyClipShape)
+                    .background(if (honorFnGlass) Color.Transparent else feedbackColors.background)
+                    .keyHeldHighlight(isPressed && feedback == KeyFlickFeedback.NORMAL),
+                    materialLevel = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED,
+                    glowVisibility = if (feedback == KeyFlickFeedback.NORMAL) 1f else 1f - (flickPreview?.progress ?: 0f),
+                    gapLight = gapLight)
+            }
             .then(if (honeycombEdge != null) Modifier.honeycombLabelArea(half = true) else Modifier),
         contentAlignment = Alignment.Center
     ) {

@@ -10,6 +10,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.kingzcheung.xime.ui.theme.VisualStyles
 import com.kingzcheung.xime.ui.theme.visualMaterial
 import com.kingzcheung.xime.ui.theme.drawUnderTopFeather
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
 import com.kingzcheung.xime.ui.theme.liquidGlassEdge
 import com.kingzcheung.xime.ui.theme.withSharedBackdropMotion
 
@@ -574,7 +576,8 @@ fun CandidateBar(
                 else Modifier.height(44.dp))
             .padding(horizontal = horizontalPadding)
             // 玻璃太薄时字和图标垫反色光晕，宿主是黑是白都看得清（用户 10-31 黑色背景截图）。
-            .glassTextHalo(textSurface?.halo),
+            // 剪贴板预览胶囊已有独立玻璃胶囊与文字微投影，不再叠加整块反色光晕暗底。
+            .glassTextHalo(if (state is CandidateBarState.ClipboardDisplay) null else textSurface?.halo),
         verticalArrangement = Arrangement.Center,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalPreeditToneText provides toneText) {
@@ -1085,17 +1088,24 @@ internal fun ToolbarActionButton(
         contentAlignment = Alignment.Center,
     ) {
     if (pressMenu != null) ToolbarPressMenuPopup(pressMenuState)
+    val toolbarContext = androidx.compose.ui.platform.LocalContext.current
+    val honorToolbarGlass = LocalKeyboardInputPreferences.current.frostedGlass.enabled &&
+        remember(toolbarContext) {
+            com.kingzcheung.xime.ui.theme.HonorWindowBlur.usableFor(toolbarContext)
+        }
+    val honorToolbarActive = honorToolbarGlass && !listening && (action.active || pressAlpha > 0.05f)
     Box(
         Modifier.inlineQuickActionMotion(action.item.id).testTag("toolbar-visual:${action.item.id}")
             .size(if (listening) androidx.compose.ui.unit.DpSize(36.dp, 36.dp) else toolbarPillSize(maxWidth))
+            .honorKeyGlassSlot(honorToolbarActive, CAPSULE_RADIUS, bucket = com.kingzcheung.xime.ui.theme.HonorKeyGlassLayer.CHROME_BUCKET)
             .clip(CircleShape)
-            .background(if (listening) Color.Transparent else glassActiveFill ?: visuals.glassControlBackground?.let { fill ->
+            .background(if (listening || honorToolbarActive) Color.Transparent else glassActiveFill ?: visuals.glassControlBackground?.let { fill ->
                 if (action.active) androidx.compose.ui.graphics.lerp(fill, visuals.accentColor, 0.18f).copy(alpha = fill.alpha)
                 else fill.copy(alpha = fill.alpha * pressAlpha)
             } ?: if (action.active) visuals.accentColor.copy(alpha = 0.28f)
                 else if (visuals.isDarkTheme) Color.White.copy(alpha = 0.25f * pressAlpha)
                 else Color(0xFFE0E0E0).copy(alpha = pressAlpha))
-            .then(if (liquidEdge) Modifier.liquidGlassEdge(CAPSULE_RADIUS) { if (action.active) 1f else pressAlpha }
+            .then(if (liquidEdge && !honorToolbarActive) Modifier.liquidGlassEdge(CAPSULE_RADIUS) { if (action.active) 1f else pressAlpha }
                 else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -1150,15 +1160,30 @@ private fun ClipboardPreviewBar(
         textMeasurer.measure(it.take(80), style = textStyle, maxLines = 1, softWrap = false).size.height
     } ?: 0
     val verticalTextPadding = with(density) { ((44.dp - tallestPreviewPx.toDp()) / 2).coerceIn(0.dp, 7.dp) }
+    val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
     val capsuleColor = visuals.preeditBackgroundColor.takeIf { it != Color.Unspecified }
         ?: MaterialTheme.colorScheme.surfaceContainer
     val liquidEdge = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
-    val capsuleModifier = Modifier.heightIn(min = 36.dp)
+    val honorClipboardGlass = com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
+    val liquidClipboard = !honorClipboardGlass && liquidEdge
+    val capsuleFill = when {
+        honorClipboardGlass -> Color.Transparent
+        frostedGlass.enabled -> frostedKeyColor(capsuleColor, visuals.textColor, frostedGlass)
+        else -> capsuleColor
+    }
+    val capsuleCap = Modifier
         .clip(CircleShape)
-        .background(capsuleColor)
-        // 液态玻璃：强调色描边换成按键同款细亮边。
-        .then(if (liquidEdge) Modifier.liquidGlassEdge(CAPSULE_RADIUS)
-            else Modifier.border(1.dp, visuals.accentColor.copy(alpha = 0.45f), CircleShape))
+        .background(capsuleFill)
+    val capsuleModifier = Modifier.heightIn(min = 36.dp)
+        .honorKeyGlassSlot(honorClipboardGlass, CAPSULE_RADIUS, bucket = com.kingzcheung.xime.ui.theme.HonorKeyGlassLayer.CHROME_BUCKET)
+        .then(
+            when {
+                liquidClipboard -> Modifier.liquidGlassCap(capsuleCap, CAPSULE_RADIUS)
+                honorClipboardGlass -> capsuleCap
+                liquidEdge -> capsuleCap.liquidGlassEdge(CAPSULE_RADIUS)
+                else -> capsuleCap.border(1.dp, visuals.accentColor.copy(alpha = 0.45f), CircleShape)
+            }
+        )
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         KeyboardBackButton({ callbacks.onDismissClipboardPreview?.invoke() },
             iconButtonContainer, visuals.textColor, label = "返回工具栏",
@@ -1453,17 +1478,31 @@ fun CandidateItem(
     var magnifierPosition by remember(text) { mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
     DisposableEffect(dropId) { onDispose { CandidateDropTargets.shared.remove(dropId) } }
     if (!interactive) SideEffect { CandidateDropTargets.shared.remove(dropId) }
+    val glassPrefs = LocalKeyboardInputPreferences.current.frostedGlass
+    val liquidCandidate = isSelected && selectionFill && glassPrefs.enabled &&
+        com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+    val honorCandidateGlass = liquidCandidate &&
+        com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(glassPrefs.enabled)
+    val candidateShape = RoundedCornerShape(if (liquidCandidate) 8.dp else 5.dp)
     Row(
         modifier = modifier
             .then(if (interactive) Modifier.onGloballyPositioned {
                 CandidateDropTargets.shared.put(dropId, dragSpace.bounds(it)) { currentClick() } } else Modifier)
             .height(if (fit?.twoLines == true) maxOf(candidateItemHeight(fontSize), LocalCandidateRowHeight.current - 4.dp)
                 else candidateItemHeight(fontSize))
-            .clip(RoundedCornerShape(5.dp))
-            .background(
-                if (isSelected && selectionFill) accentColor.copy(alpha = 0.2f)
-                else Color.Transparent
-            )
+            .honorKeyGlassSlot(honorCandidateGlass, 8.dp, bucket = com.kingzcheung.xime.ui.theme.HonorKeyGlassLayer.CHROME_BUCKET)
+            .then(when {
+                honorCandidateGlass -> Modifier.clip(candidateShape)
+                    .background(accentColor.copy(alpha = 0.08f))
+                    .liquidGlassEdge(8.dp)
+                liquidCandidate -> Modifier.clip(candidateShape)
+                    .background(accentColor.copy(alpha = 0.14f))
+                    .liquidGlassEdge(8.dp)
+                else -> Modifier.clip(candidateShape).background(
+                    if (isSelected && selectionFill) accentColor.copy(alpha = 0.2f)
+                    else Color.Transparent
+                )
+            })
             .semantics { selected = isSelected }
             .then(if (interactive) Modifier.combinedClickable(
                 onClick = onClick,
@@ -2135,19 +2174,29 @@ internal fun PreeditLabel(text: String, visuals: CandidateBarVisuals,
             scrollState.scrollTo(scrollState.maxValue)
         }
     }
+    val liquidPreedit = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+    val preeditCorner = if (liquidPreedit) 8.dp else 4.dp
     val background = if (visuals.preeditBackgroundColor != Color.Unspecified) visuals.preeditBackgroundColor
         else if (visuals.textColor.luminance() > 0.5f) Color(0xFF2D2F31) else Color(0xFFFAFAFA)
     val surface = solidBackground?.let {
-        Modifier.heightIn(min = PreeditStyle.SurfaceHeight).clip(RoundedCornerShape(4.dp)).background(it)
+        Modifier.heightIn(min = PreeditStyle.SurfaceHeight).clip(RoundedCornerShape(preeditCorner)).background(it)
+            .then(if (liquidPreedit) Modifier.liquidGlassEdge(preeditCorner) else Modifier)
             .padding(horizontal = 8.dp)
-    } ?: Modifier.preeditSurface(background)
+    } ?: if (liquidPreedit) {
+        Modifier.heightIn(min = PreeditStyle.SurfaceHeight)
+            .clip(RoundedCornerShape(preeditCorner))
+            .background(background.copy(alpha = background.alpha * 0.62f))
+            .liquidGlassEdge(preeditCorner)
+            .padding(horizontal = 8.dp)
+    } else Modifier.preeditSurface(background)
     val textColor = solidBackground?.let { readableThemeText(visuals.textColor, it.copy(alpha = 1f)) }
         ?: visuals.textColor.copy(alpha = if (visuals.opaqueComments) 1f else 0.9f)
     // 半透明的气泡：后面是白是黑都按最坏情况算，拼音不够 4.5:1 时垫和候选栏玻璃同一种柔光托底。
     val halo = remember(textColor, solidBackground) { floatingPreeditHalo(textColor, solidBackground) }
     val tap = remember { PreeditTapPoint() }
     val slop = with(LocalDensity.current) { PreeditTapSlop.toPx() }
-    Box(modifier.then(surface).glassTextHalo(halo)
+    Box(modifier.then(surface)
+        .glassTextHalo(halo)
         .testTag("candidate-preedit")
         .then(if (onEdit != null) tap.record().clickable(role = Role.Button,
             onClickLabel = "编辑拼音", onClick = { onEdit(tap.lettersBefore(slop)) }) else Modifier),
@@ -2166,7 +2215,10 @@ internal fun PreeditLabel(text: String, visuals: CandidateBarVisuals,
         val annotated = (LocalPreeditToneText.current?.let { plainAnnotated.withSameLengthText(it) } ?: plainAnnotated)
             .withDrawnStrokes(LocalStrokeGlyphDrawing.current)
         val strokeContent = strokeInlineContent(textColor)
-        val textStyle = LocalTextStyle.current.copy(shadow = visuals.textShadow)
+        val textStyle = LocalTextStyle.current.copy(
+            shadow = visuals.textShadow,
+            fontFamily = AppFonts.candidateFontFamily,
+        )
         if (maxLines <= 1) {
             Text(annotated, color = textColor, fontSize = PreeditStyle.FontSize, maxLines = 1,
                 softWrap = false, style = textStyle, inlineContent = strokeContent, onTextLayout = tap::layout,

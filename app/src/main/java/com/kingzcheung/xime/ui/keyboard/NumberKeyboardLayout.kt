@@ -1,5 +1,8 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -337,10 +340,17 @@ private fun NumberSymbolRail(
             }
         } else Modifier
     }
+    val railCorner = LocalKeyCornerRadius.current
+    val honorRailGlass = com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
+    val liquidRail = !honorRailGlass && frostedGlass.enabled &&
+        com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+    val railCap = Modifier
+        .then(if (honorRailGlass) Modifier else shadowModifier)
+        .clip(RoundedCornerShape(railCorner))
+        .background(if (honorRailGlass) Color.Transparent else frostedKeyColor(backgroundColor, textColor, frostedGlass))
     BoxWithConstraints(modifier
-        .then(shadowModifier)
-        .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
-        .background(frostedKeyColor(backgroundColor, textColor, frostedGlass))) {
+        .honorKeyGlassSlot(honorRailGlass, railCorner)
+        .then(if (liquidRail) Modifier.liquidGlassCap(railCap, railCorner) else railCap)) {
         val rowHeight = maxHeight / NineGridFrame.SIDE_VISIBLE_SLOTS
         val railState = rememberLazyListState()
         LazyColumn(state = railState, modifier = Modifier.fillMaxSize().testTag("number-symbol-rail")
@@ -392,14 +402,14 @@ private fun NumberSymbolKey(
                 }, onTap = { currentOnClick() })
             }, contentAlignment = Alignment.Center
     ) {
-        val fittedSize = keyLabelSizeSp(text, fontSize.value, maxWidth.value, maxHeight.value - 4f, density.fontScale,
+        val fittedSize = keyLabelSizeSp(text, (fontSize.value * 1.15f).coerceAtLeast(18f), maxWidth.value, maxHeight.value - 4f, density.fontScale,
             LocalKeyboardInputPreferences.current.keyTextScale)
         Text(
             text = punctuationKeyLabel(text),
             color = textColor,
             fontSize = fittedSize.sp,
             lineHeight = (fittedSize * 1.2f).sp,
-            fontWeight = FontWeight.Normal,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             modifier = Modifier.padding(vertical = 2.dp),
             fontFamily = AppFonts.keyFontFamily

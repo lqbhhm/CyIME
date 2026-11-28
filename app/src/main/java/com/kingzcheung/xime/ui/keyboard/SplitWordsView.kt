@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -105,11 +107,18 @@ fun SplitWordsView(
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val splitGlass = LocalKeyboardInputPreferences.current.frostedGlass
+            val liquidSplit = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+            val backCap = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    if (splitGlass.enabled) frostedKeyColor(MaterialTheme.colorScheme.surfaceContainerHigh, textColor, splitGlass)
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                )
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .then(if (liquidSplit) Modifier.liquidGlassCap(backCap, 16.dp) else backCap)
                     .clickable { onBack() },
                 contentAlignment = Alignment.Center
             ) {
@@ -172,12 +181,19 @@ fun SplitWordsView(
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val splitGlass = LocalKeyboardInputPreferences.current.frostedGlass
+            val liquidSplit = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+            val boardCap = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    if (splitGlass.enabled) Color.Transparent
+                    else MaterialTheme.colorScheme.surface
+                )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .then(boardCap)
             ) {
                 Column(
                     modifier = Modifier
@@ -249,17 +265,25 @@ fun SplitWordsView(
                         ) {
                             splitParts.forEachIndexed { index, part ->
                                 val isSelected = index in selectedIndices
+                                val chipFill = when {
+                                    isSelected && liquidSplit -> accentColor.copy(alpha = 0.36f)
+                                    isSelected -> accentColor
+                                    splitGlass.enabled -> frostedKeyColor(chipBgColor, textColor, splitGlass)
+                                    else -> chipBgColor
+                                }
+                                val chipCap = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(chipFill)
                                 Box(
                                     modifier = Modifier
                                         .onGloballyPositioned { chipBounds[index] = it.boundsInRoot() }
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) accentColor else chipBgColor)
+                                        .then(if (liquidSplit) Modifier.liquidGlassCap(chipCap, 8.dp) else chipCap)
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = splitPartLabel(part),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else textColor,
+                                        color = if (isSelected && !liquidSplit) MaterialTheme.colorScheme.onPrimary else textColor,
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.Medium
                                     )

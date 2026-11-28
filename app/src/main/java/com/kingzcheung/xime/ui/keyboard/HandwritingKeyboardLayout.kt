@@ -1,5 +1,8 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import androidx.compose.ui.draw.clip
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -385,30 +388,46 @@ fun HandwritingKeyboardLayout(
                 specialKeyBackgroundColor, specialKeyTextColor, Modifier.align(Alignment.TopStart))
             // 公式开关是浮在画板右上角的实心小按钮，不用对钩：开启时强调色填满、文字在黑白里取反差大的；
             // 关闭时用主题功能键的底色（强制不透明）和文字色，不加描边。
-            if (formulaShown) Surface(
-                onClick = {
-                    if (!formulaAvailable) {
-                        context.startActivity(com.kingzcheung.xime.service.settingsActivityIntent(context,
-                            "model_market_detail/${FormulaRecognizer.MODEL_ID}"))
-                        return@Surface
-                    }
-                    session.clear()
-                    keyAction("clear_composition")
-                    formulaMode = !formulaMode
-                    formulaPreview = ""
-                    formulaPrefs.edit().putBoolean("formula_mode", formulaMode).apply()
-                    if (!formulaMode) FormulaRecognizer.release()
-                },
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("handwriting-formula-toggle")
-                    .semantics { stateDescription = if (formulaMode) "公式模式已开" else "公式模式已关" },
-                shape = RoundedCornerShape(50),
-                color = if (formulaMode) MaterialTheme.colorScheme.primary.copy(alpha = 1f) else specialKeyBackgroundColor.copy(alpha = 1f),
-                contentColor = if (formulaMode) {
-                    if (MaterialTheme.colorScheme.primary.luminance() > 0.179f) Color.Black else Color.White
-                } else specialKeyTextColor,
-                shadowElevation = if (formulaMode) 2.dp else 0.dp,
-            ) {
-                Text("公式", fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+            if (formulaShown) {
+                val liquidFormula = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+                val formulaFill = when {
+                    formulaMode && liquidFormula -> MaterialTheme.colorScheme.primary.copy(alpha = 0.36f)
+                    formulaMode -> MaterialTheme.colorScheme.primary.copy(alpha = 1f)
+                    liquidFormula -> frostedKeyColor(specialKeyBackgroundColor, specialKeyTextColor,
+                        LocalKeyboardInputPreferences.current.frostedGlass)
+                    else -> specialKeyBackgroundColor.copy(alpha = 1f)
+                }
+                val formulaContentColor = when {
+                    formulaMode && liquidFormula -> specialKeyTextColor
+                    formulaMode -> if (MaterialTheme.colorScheme.primary.luminance() > 0.179f) Color.Black else Color.White
+                    else -> specialKeyTextColor
+                }
+                val formulaCap = Modifier.clip(RoundedCornerShape(50)).background(formulaFill)
+                Surface(
+                    onClick = {
+                        if (!formulaAvailable) {
+                            context.startActivity(com.kingzcheung.xime.service.settingsActivityIntent(context,
+                                "model_market_detail/${FormulaRecognizer.MODEL_ID}"))
+                            return@Surface
+                        }
+                        session.clear()
+                        keyAction("clear_composition")
+                        formulaMode = !formulaMode
+                        formulaPreview = ""
+                        formulaPrefs.edit().putBoolean("formula_mode", formulaMode).apply()
+                        if (!formulaMode) FormulaRecognizer.release()
+                    },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        .then(if (liquidFormula) Modifier.liquidGlassCap(formulaCap, 20.dp) else Modifier)
+                        .testTag("handwriting-formula-toggle")
+                        .semantics { stateDescription = if (formulaMode) "公式模式已开" else "公式模式已关" },
+                    shape = RoundedCornerShape(50),
+                    color = if (liquidFormula) Color.Transparent else formulaFill,
+                    contentColor = formulaContentColor,
+                    shadowElevation = if (formulaMode && !liquidFormula) 2.dp else 0.dp,
+                ) {
+                    Text("公式", fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                }
             }
                 }
                 if (!expanded) Column(Modifier.width(functionKeyWidth).fillMaxHeight().testTag("handwriting-side-keys")) {

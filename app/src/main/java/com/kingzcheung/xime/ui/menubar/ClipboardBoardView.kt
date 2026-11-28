@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.kingzcheung.xime.ui.settings.idleBorderAlpha
 import com.kingzcheung.xime.ui.settings.isNearBlack
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
 import com.kingzcheung.xime.ui.theme.liquidGlassEdge
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -943,8 +944,11 @@ private fun CompactClipboardFilter(label: String, isSelected: Boolean, onClick: 
     val glass = LocalKeyboardInputPreferences.current.frostedGlass
     val bringIntoView = remember { BringIntoViewRequester() }
     LaunchedEffect(isSelected) { if (isSelected) bringIntoView.bringIntoView() }
-    Box(modifier.bringIntoViewRequester(bringIntoView).heightIn(min = PanelCategoryHeight).clip(RoundedCornerShape(6.dp))
+    val liquidFilter = isSelected && com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+    val filterCap = Modifier.clip(RoundedCornerShape(6.dp))
         .background(if (isSelected) frostedKeyColor(colors.secondaryContainer, colors.onSurface, glass) else Color.Transparent)
+    Box(modifier.bringIntoViewRequester(bringIntoView).heightIn(min = PanelCategoryHeight)
+        .then(if (liquidFilter) Modifier.liquidGlassCap(filterCap, 6.dp) else filterCap)
         .semantics { selected = isSelected }
         .clickable(role = Role.Tab, onClick = onClick)
         .padding(horizontal = 6.dp, vertical = PanelCategoryVerticalPadding), contentAlignment = Alignment.Center) {
@@ -971,18 +975,28 @@ private fun ClipboardRecordCard(
     val highlighted = chosen || keyboardFocused
     val shape = RoundedCornerShape(clipboardCardCorner(previewHeight == ClipboardPinnedRowHeight))
     val oneLine = previewHeight == ClipboardPinnedRowHeight
+    val cardCorner = clipboardCardCorner(oneLine)
     val liquid = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
-    BoxWithConstraints(modifier.fillMaxWidth()
-        .then(if (previewHeight != null) Modifier.height(previewHeight) else Modifier)
+    val cardCap = Modifier
         .clip(shape)
         .background(frostedKeyColor(if (highlighted) colors.secondaryContainer else clipboardCardColor(),
             colors.onSurface, glass))
+    BoxWithConstraints(modifier.fillMaxWidth()
+        .then(if (previewHeight != null) Modifier.height(previewHeight) else Modifier)
         // 黑白主题深色是纯黑底：卡片不铺灰，靠描边看出边界（与设置页卡片的 idleBorderAlpha 一致，#82）。
-        // 液态玻璃：没选中的卡片用按键同款细亮边代替淡描边；选中、键盘焦点的 2dp 强调色描边不变。
-        .then(if (!highlighted && liquid) Modifier.liquidGlassEdge(clipboardCardCorner(oneLine))
-            else Modifier.border(if (highlighted) 2.dp else .5.dp,
-                if (highlighted) colors.primary
-                else colors.onSurface.copy(alpha = if (colors.surface.isNearBlack()) idleBorderAlpha(colors.surface) else .08f), shape))
+        // 液态玻璃：没选中的卡片用按键同款液态玻璃折射与高光；选中、键盘焦点的 2dp 强调色描边不变。
+        .then(
+            if (!highlighted && liquid) {
+                Modifier.liquidGlassCap(cardCap, cardCorner)
+            } else {
+                cardCap.border(
+                    if (highlighted) 2.dp else .5.dp,
+                    if (highlighted) colors.primary
+                    else colors.onSurface.copy(alpha = if (colors.surface.isNearBlack()) idleBorderAlpha(colors.surface) else .08f),
+                    shape,
+                )
+            }
+        )
         .semantics { focused = keyboardFocused; if (selecting) selected = chosen }
         .testTag("clipboard-card:${card.key}")
         .combinedClickable(role = if (selecting) Role.Checkbox else Role.Button,

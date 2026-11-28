@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.liquidGlassEdge
+
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.Animatable
@@ -192,16 +194,26 @@ internal fun PreeditEditorBar(
             val startHeight = origin?.let { with(density) { it.bounds.height.toDp() } } ?: 44.dp
             val surfaceColor = floatingColor?.let { target ->
                 origin?.let { androidx.compose.ui.graphics.lerp(it.color, target, t) } ?: target }
+            val liquidEditor = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+            val editorCorner = if (liquidEditor) 8.dp else 4.dp
             val rowSurface = if (surfaceColor == null) Modifier
-                else Modifier.clip(RoundedCornerShape(4.dp)).background(surfaceColor).glassTextHalo(halo)
+                else Modifier.clip(RoundedCornerShape(editorCorner)).background(surfaceColor)
+                    .then(if (liquidEditor) Modifier.liquidGlassEdge(editorCorner) else Modifier)
+                    .glassTextHalo(halo)
             val placed = editorBounds.value.takeIf { !inline }
             Row(Modifier.width(lerp(startWidth, width, t)).height(lerp(startHeight, 44.dp, t)).testTag("preedit-editor")
                 .then(if (placed != null) Modifier.semantics { this[PreeditPopupBoundsKey] = placed } else Modifier)
                 .padding(start = 8.dp * t, end = 4.dp * t, top = 6.dp * t, bottom = 6.dp * t),
                 verticalAlignment = Alignment.CenterVertically) {
               Row(Modifier.weight(1f).then(rowSurface), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).then(if (floatingColor == null) Modifier.preeditSurface(keyColor)
-                        else Modifier.heightIn(min = PreeditStyle.SurfaceHeight).padding(horizontal = 8.dp))
+                Box(Modifier.weight(1f).then(if (floatingColor == null) {
+                        if (liquidEditor) Modifier.heightIn(min = PreeditStyle.SurfaceHeight)
+                            .clip(RoundedCornerShape(editorCorner))
+                            .background(keyColor.copy(alpha = keyColor.alpha * 0.62f))
+                            .liquidGlassEdge(editorCorner)
+                            .padding(horizontal = 8.dp)
+                        else Modifier.preeditSurface(keyColor)
+                    } else Modifier.heightIn(min = PreeditStyle.SurfaceHeight).padding(horizontal = 8.dp))
                     .testTag("preedit-editor-surface"),
                     contentAlignment = Alignment.CenterStart) {
                     // 笔画编码自己画，粗细、大小统一（11-23）；显示的字符不变，光标、点按位置照旧。
@@ -235,8 +247,9 @@ internal fun PreeditEditorBar(
                                 }
                             })
                 }
-                Box(Modifier.alpha(t).padding(start = 4.dp).size(32.dp).clip(RoundedCornerShape(4.dp))
-                    .then(if (floatingColor == null) Modifier.background(keyColor.copy(alpha = 0.62f)) else Modifier)
+                Box(Modifier.alpha(t).padding(start = 4.dp).size(32.dp).clip(RoundedCornerShape(editorCorner))
+                    .then(if (floatingColor == null) Modifier.background(keyColor.copy(alpha = 0.62f))
+                        .then(if (liquidEditor) Modifier.liquidGlassEdge(editorCorner) else Modifier) else Modifier)
                     .clickable(onClick = onClose).testTag("preedit-editor-close"), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Close, "关闭拼音编辑", tint = iconColor, modifier = Modifier.size(24.dp))
                 }

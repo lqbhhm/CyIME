@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
+
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -409,22 +411,28 @@ fun SpaceKeyButton(
                 }
             }
             .padding(scaledKeyVisualPadding())
-            .keyGlow(Modifier.then(shadow)
-            .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
-            .background(cancelColors?.background ?: keyFill)
-            .drawBehind {
-                // 开始说话：强调色从按住的地方铺满整个空格，之后随音量轻轻变深；上滑时一点点让给删除色。
-                val spread = voiceSpread.value * (1f - cancelProgress)
-                if (spread > 0f) {
-                    val level = voiceLevel?.invoke() ?: 0f
-                    val x = voiceHoldX.coerceIn(0f, size.width)
-                    val reach = kotlin.math.hypot(maxOf(x, size.width - x), size.height)
-                    drawCircle(accentColor.copy(alpha = (0.20f + 0.16f * level) * spread),
-                        radius = reach * voiceSpread.value, center = Offset(x, size.height / 2f))
-                }
+            .let { mod ->
+                val spaceCorner = LocalKeyCornerRadius.current
+                val honorSpaceGlass = cancelColors == null &&
+                    com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(settings.frostedGlass.enabled)
+                mod.honorKeyGlassSlot(honorSpaceGlass, spaceCorner)
+                    .keyGlow(Modifier.then(if (honorSpaceGlass) Modifier else shadow)
+                    .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
+                    .background(if (honorSpaceGlass) Color.Transparent else cancelColors?.background ?: keyFill)
+                    .drawBehind {
+                        // 开始说话：强调色从按住的地方铺满整个空格，之后随音量轻轻变深；上滑时一点点让给删除色。
+                        val spread = voiceSpread.value * (1f - cancelProgress)
+                        if (spread > 0f) {
+                            val level = voiceLevel?.invoke() ?: 0f
+                            val x = voiceHoldX.coerceIn(0f, size.width)
+                            val reach = kotlin.math.hypot(maxOf(x, size.width - x), size.height)
+                            drawCircle(accentColor.copy(alpha = (0.20f + 0.16f * level) * spread),
+                                radius = reach * voiceSpread.value, center = Offset(x, size.height / 2f))
+                        }
+                    },
+                    // 键缝动效：空格真的输入了一下，一块光从空格往上走到顶边；按住移光标时色块跟着手指。
+                    gapLight = GapLightKind.RISE, gapLightTrigger = gapLightTrigger)
             },
-                // 键缝动效：空格真的输入了一下，一块光从空格往上走到顶边；按住移光标时色块跟着手指。
-                gapLight = GapLightKind.RISE, gapLightTrigger = gapLightTrigger),
         contentAlignment = Alignment.Center
     ) {
         val iconSize = keyIconSizeDp(maxWidth.value, maxHeight.value)

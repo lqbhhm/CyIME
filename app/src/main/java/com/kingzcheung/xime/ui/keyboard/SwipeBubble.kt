@@ -43,6 +43,8 @@ private val bubbleMeasurePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 private val bubbleBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 private val bubbleLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 private val bubbleIconPaint = Paint()
+private val bubbleRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+private val bubbleSheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
 private val SHADOW_COLOR = android.graphics.Color.argb(0x26, 0, 0, 0)
 
 data class BubbleDrawData(
@@ -80,6 +82,9 @@ data class BubbleDrawData(
     val reveal: Float = 1f,
     /** 整个气泡的透明度，出现和松手淡出用。 */
     val alpha: Float = 1f,
+    /** 通透液态玻璃模式：气泡绘制玻璃高光描边与顶部光泽。 */
+    val glassRim: Boolean = false,
+    val rimStrokePx: Float = 0f,
 )
 
 /** 按压气泡抬起后的滞留时长：随抬起瞬间消失看不清键位提示（主流输入法约 50~80ms），取中值。 */
@@ -192,6 +197,7 @@ fun rememberSwipeBubbleDrawData(
     accentColor: Color = Color(0xFF8F73E2),
     keyWidth: Float,
     keyboardWidth: Float,
+    glassRim: Boolean = false,
 ): BubbleDrawData? {
     val context = LocalContext.current
     val showPressBubble = LocalKeyboardInputPreferences.current.showPressBubble
@@ -214,7 +220,8 @@ fun rememberSwipeBubbleDrawData(
     }
 
     return measureSwipeBubble(swipeState, keyBounds, keyBackgroundColor, keyTextColor, accentColor,
-        keyWidth, keyboardWidth, LocalDensity.current, bubbleReferenceHeightDp(), longPressIconBitmaps)
+        keyWidth, keyboardWidth, LocalDensity.current, bubbleReferenceHeightDp(), longPressIconBitmaps,
+        glassRim = glassRim)
 }
 
 @Composable
@@ -224,7 +231,7 @@ internal fun bubbleReferenceHeightDp() =
 internal fun measureSwipeBubble(swipeState: SwipeState, keyBounds: Rect, keyBackgroundColor: Color,
     keyTextColor: Color, accentColor: Color, keyWidth: Float, keyboardWidth: Float, density: Density,
     referenceHeightDp: Float, longPressIconBitmaps: List<Bitmap> = emptyList(),
-    keyLabelTypeface: Typeface = AppFonts.keyLabelTypeface): BubbleDrawData? {
+    keyLabelTypeface: Typeface = AppFonts.keyLabelTypeface, glassRim: Boolean = false): BubbleDrawData? {
     val isLongPressMode = swipeState.isLongPress && swipeState.longPressItems.isNotEmpty()
     val displayText = if (isLongPressMode) null
         else if (swipeState.isPressed) swipeState.pressedText
@@ -325,6 +332,8 @@ internal fun measureSwipeBubble(swipeState: SwipeState, keyBounds: Rect, keyBack
         longPressIconBitmaps = longPressIconBitmaps,
         accentArgb = accentArgb,
         gapPx = gapPx,
+        glassRim = glassRim && !swipeState.isDanger,
+        rimStrokePx = with(density) { 1.25.dp.toPx() },
     )
 }
 
@@ -350,6 +359,38 @@ internal fun paintSwipeBubble(canvas: android.graphics.Canvas, data: BubbleDrawD
         bubbleFillPaint.color = fade(data.bgColor, alpha)
         bubbleFillPaint.setShadowLayer(data.shadowRadiusPx, 0f, 0f, fade(SHADOW_COLOR, alpha))
         canvas.drawRoundRect(bodyLeft, 0f, bodyRight, data.bodyHeightPx, radius, radius, bubbleFillPaint)
+        if (data.glassRim && data.rimStrokePx > 0f) {
+            bubbleSheenPaint.shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, data.bodyHeightPx,
+                intArrayOf(
+                    fade(android.graphics.Color.argb(0x30, 0xFF, 0xFF, 0xFF), alpha),
+                    fade(android.graphics.Color.argb(0x06, 0xFF, 0xFF, 0xFF), alpha),
+                    fade(android.graphics.Color.argb(0x16, 0xFF, 0xFF, 0xFF), alpha),
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+            canvas.drawRoundRect(bodyLeft, 0f, bodyRight, data.bodyHeightPx, radius, radius, bubbleSheenPaint)
+            val halfStroke = data.rimStrokePx * 0.5f
+            bubbleRimPaint.strokeWidth = data.rimStrokePx
+            bubbleRimPaint.shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, data.bodyHeightPx,
+                intArrayOf(
+                    fade(android.graphics.Color.argb(0xB8, 0xFF, 0xFF, 0xFF), alpha),
+                    fade(android.graphics.Color.argb(0x2E, 0xFF, 0xFF, 0xFF), alpha),
+                    fade(android.graphics.Color.argb(0x70, 0xFF, 0xFF, 0xFF), alpha),
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                android.graphics.Shader.TileMode.CLAMP,
+            )
+            canvas.drawRoundRect(
+                bodyLeft + halfStroke, halfStroke,
+                bodyRight - halfStroke, data.bodyHeightPx - halfStroke,
+                (radius - halfStroke).coerceAtLeast(0f),
+                (radius - halfStroke).coerceAtLeast(0f),
+                bubbleRimPaint,
+            )
+        }
 
         // Small triangle on the pressed key's top edge, as on the kana keys.
         val keyTop = data.bodyHeightPx + data.gapPx

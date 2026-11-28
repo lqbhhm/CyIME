@@ -484,8 +484,22 @@ fun KeyboardView(
         // 汉字按当前输入语言的写法画（见 inputTextLocaleTag）：注音按台湾字形（#371：大陆字形把 ㄧ 画成竖线），
         // 简体按大陆字形，日语、韩语各按自己的；日文系统上打中文不再是日本写法。系统字体没有那种字形时不变。
         androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.let { base ->
-            inputTextLocaleTag(state.inputProfile.language, state.inputProfile.scheme, inputPreferences.traditionalOutput)
+            val withLocale = inputTextLocaleTag(state.inputProfile.language, state.inputProfile.scheme, inputPreferences.traditionalOutput)
                 ?.let { base.copy(localeList = remember(it) { androidx.compose.ui.text.intl.LocaleList(it) }) } ?: base
+            if (inputPreferences.frostedGlass.enabled && state.themeId == com.kingzcheung.xime.ui.theme.CustomImageTheme.ID) {
+                val lightText = (0.2126f * keyTextColor.red + 0.7152f * keyTextColor.green + 0.0722f * keyTextColor.blue) >= 0.5f
+                val density = LocalDensity.current
+                val imageKeyShadow = remember(lightText, density) {
+                    with(density) {
+                        androidx.compose.ui.graphics.Shadow(
+                            color = if (lightText) Color.Black.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.72f),
+                            offset = androidx.compose.ui.geometry.Offset(0f, (if (lightText) 0.8f else 0.6f).dp.toPx()),
+                            blurRadius = (if (lightText) 2.8f else 2.6f).dp.toPx(),
+                        )
+                    }
+                }
+                withLocale.copy(shadow = imageKeyShadow)
+            } else withLocale
         },
         LocalTextModeLabel provides when {
             page.textMainType() == MainType.HANDWRITING -> state.inputProfile.language.displayName
@@ -2425,7 +2439,8 @@ fun KeyboardView(
                 revealState = candidateReveal,
             ) {
                 CompositionLocalProvider(LocalKeyCornerRadius provides kbKey.cornerRadius.dp,
-                    LocalCandidateBarScale provides candidateBarScaleState.floatValue) {
+                    LocalCandidateBarScale provides candidateBarScaleState.floatValue,
+                    com.kingzcheung.xime.ui.theme.LocalHonorGlassBucket provides "expanded_candidates") {
                     // The closing curtain retains its content. A quick reopen must start a new list.
                     key(candidatePageOpening, state.inputSessionId) {
                         renderExpandedCandidates()

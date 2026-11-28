@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -244,8 +246,15 @@ private fun SkinTonePickerOverlay(picker: SkinTonePicker, onPick: (String) -> Un
         Layout(content = {
             Box(Modifier.fillMaxSize().testTag("emoji-skin-tone-dismiss")
                 .pointerInput(Unit) { detectTapGestures { onDismiss() } })
+            val glass = LocalKeyboardInputPreferences.current.frostedGlass
+            val liquidPicker = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+            val pickerCap = Modifier.clip(CompactMenuStyle.Shape)
+                .background(if (glass.enabled) colors.card.copy(alpha = 0.68f) else colors.card)
             Row(Modifier.shadow(CompactMenuStyle.Elevation, CompactMenuStyle.Shape)
-                .clip(CompactMenuStyle.Shape).background(colors.card)
+                .then(
+                    if (liquidPicker) Modifier.liquidGlassCap(pickerCap, 12.dp)
+                    else pickerCap
+                )
                 .pointerInput(Unit) { detectTapGestures { } }
                 .testTag("emoji-skin-tones").padding(cardPadding)) {
                 picker.variants.forEachIndexed { index, variant ->
@@ -320,6 +329,10 @@ fun PluginEmojiButton(
     else Color.LightGray.copy(alpha = 0.15f)
     val contentColor = if (isLightTheme) Color.Black else textColor
 
+    val liquidPluginEmoji = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+    val pluginEmojiCap = Modifier
+        .clip(RoundedCornerShape(8.dp))
+        .background(if (liquidPluginEmoji) buttonBackgroundColor.copy(alpha = 0.14f) else buttonBackgroundColor)
     Box(
         modifier = modifier
             .height(defaultHeightDp.dp)
@@ -327,8 +340,10 @@ fun PluginEmojiButton(
                 if (emojiItem.imageUrl != null) Modifier.aspectRatio(1f)
                 else Modifier.fillMaxWidth()
             )
-            .clip(RoundedCornerShape(4.dp))
-            .background(buttonBackgroundColor)
+            .then(
+                if (liquidPluginEmoji) Modifier.liquidGlassCap(pluginEmojiCap, 8.dp)
+                else pluginEmojiCap
+            )
             .tolerantClick(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center

@@ -159,9 +159,13 @@ android {
 
     buildTypes {
         debug {
-            // 本地有正式密钥时沿用它，debug/release 都能覆盖原应用，避免卸载丢数据。
+            // 本地有正式密钥时沿用它，debug/release 都能覆盖原应用，避免卸载丢数据；
+            // 无正式密钥时自动加 .debug 后缀，便于与已安装的正式版共存测试。
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
+            } else {
+                applicationIdSuffix = ".debug"
+                versionNameSuffix = "-debug"
             }
         }
         release {
@@ -315,6 +319,8 @@ androidComponents {
 }
 dependencies {
     implementation(project(":plugin-core"))
+    // 荣耀通透控件能力 SDK（MagicOS 11 液态玻璃 / 磨砂玻璃，非荣耀设备自动降级）
+    implementation(files("libs/hnvisualeffect-11.0.0.134.aar"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.material)

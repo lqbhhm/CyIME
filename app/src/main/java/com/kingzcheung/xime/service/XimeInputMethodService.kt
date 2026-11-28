@@ -536,6 +536,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private var hardwareCandidateBounds: android.graphics.Rect? = null
     private var hardwarePreeditBounds: android.graphics.Rect? = null
     private val glassBlurWindows = mutableMapOf<String, ImeGlassBlurWindow>()
+    private var honorKeyGlassLayer: com.kingzcheung.xime.ui.theme.HonorKeyGlassLayer? = null
     private val glassSurfaceBounds = mutableMapOf<String, android.graphics.Rect>()
     /** Where [keyboardContainer] sat in the IME window when each of [glassSurfaceBounds] was measured. */
     private val glassSurfaceOrigins = mutableMapOf<String, androidx.compose.ui.unit.IntOffset>()
@@ -2306,12 +2307,32 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         updateKeyboardBottomInsets(window.window?.decorView?.rootWindowInsets)
         keyboardContainer.observeKeyboardBottomInsets(window.window, ::updateKeyboardBottomInsets)
 
+        honorKeyGlassLayer?.dispose()
+        val keyGlassLayer = if (com.kingzcheung.xime.ui.theme.HonorWindowBlur.isSupported(this)) {
+            com.kingzcheung.xime.ui.theme.HonorKeyGlassLayer(this).also { layer ->
+                keyboardContainer.addView(
+                    layer,
+                    android.view.ViewGroup.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    ),
+                )
+            }
+        } else null
+        honorKeyGlassLayer = keyGlassLayer
+
         val composeView = ComposeView(this).apply {
             isFocusable = true
             isFocusableInTouchMode = true
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            // 提升 Z 序确保 Compose 文字与图标严格绘制在底层 HonorKeyGlassLayer 之上
+            translationZ = 8f
             composeViewRef = this
             // 键盘里所有能滑的列表都不要边缘拉伸回弹，见 NoKeyboardOverscroll。
-            setContent { com.kingzcheung.xime.ui.keyboard.NoKeyboardOverscroll {
+            setContent {
+              androidx.compose.runtime.CompositionLocalProvider(
+                  com.kingzcheung.xime.ui.theme.LocalHonorKeyGlassRegistry provides keyGlassLayer,
+              ) { com.kingzcheung.xime.ui.keyboard.NoKeyboardOverscroll {
               androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                 val inputWindowWidthDp = maxWidth.value.roundToInt().coerceAtLeast(1)
                 val state = uiState.value
@@ -2323,6 +2344,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 // 尺寸调整中的透明度控制整块键盘；玻璃表面参数仍由独立设置管理。
                 val keyboardLayerOpacity = state.keyboardOpacity
                 val page by keyboardViewModel.page.collectAsState(com.kingzcheung.xime.keyboard.KeyboardPage.Main(com.kingzcheung.xime.keyboard.MainType.FULL))
+                val candidatePageExpanded by keyboardViewModel.candidatePageExpanded.collectAsState()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.kingzcheung.xime.ui.theme.LocalHonorGlassBucket provides page.toString(),
+                ) {
                 LaunchedEffect(page) {
                     if ((page as? KeyboardPage.Overlay)?.route !is OverlayRoute.Clipboard && clipboardKeyboard.active) {
                         clipboardKeyboard.reset()
@@ -2364,6 +2389,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                         updateGlassSurface("navigation", null)
                     }
                     updateGlassTopFeather(glassTopFeather)
+                    val suppressHonorKeyGlass = !frostedGlass.enabled ||
+                        page is KeyboardPage.Overlay || state.clipboardSearchVisible ||
+                        state.showKeyboardResize || state.isCompact || state.voiceCollapsed
+                    honorKeyGlassLayer?.setOverlaySuppressed(suppressHonorKeyGlass)
+                    honorKeyGlassLayer?.setActiveBucket(if (candidatePageExpanded) "expanded_candidates" else page.toString())
+                    honorKeyGlassLayer?.setStrength(
+                        com.kingzcheung.xime.ui.theme.LiquidGlass.strength(this@XimeInputMethodService),
+                    )
                 }
                 val screenHeightDp = resources.configuration.screenHeightDp
                 val physicalScreenDp = (resources.displayMetrics.heightPixels / resources.displayMetrics.density).roundToInt()
@@ -3211,7 +3244,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                       }
                  }
              }
-         } }
+         } } } }
         
         }
         keyboardContainer.addView(composeView)
@@ -4876,6 +4909,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     private val hideGlassBlurWindows = Runnable {
         glassWindowVisible = false
         glassBlurWindows.values.forEach { it.setVisible(false) }
+        honorKeyGlassLayer?.setHostVisible(false)
     }
 
     override fun onWindowHidden() {
@@ -4947,6 +4981,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         mainHandler.removeCallbacks(hideGlassBlurWindows)
         glassWindowVisible = true
         glassBlurWindows.values.forEach { it.setVisible(true) }
+        honorKeyGlassLayer?.setHostVisible(true)
         openPendingOcrPanel()
         startVoiceAfterPermission()
         requestHardwareCursorUpdates()
@@ -5519,6 +5554,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         mainHandler.removeCallbacks(releaseHandwritingWhileHidden)
         glassBlurWindows.values.forEach { it.dispose() }
         glassBlurWindows.clear()
+        honorKeyGlassLayer?.dispose()
+        honorKeyGlassLayer = null
         glassSurfaceBounds.clear()
         glassSurfaceOrigins.clear()
         hardwareInputManager.unregisterInputDeviceListener(hardwareInputListener)

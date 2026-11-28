@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -256,10 +258,15 @@ fun SymbolKeyboardLayout(
                 // background this equals the former lerp(background, text, 0.05).
                 val categoryColor = frostedKeyColor(lerp(backgroundColor, textColor, 0.05f), textColor, glass,
                     legacyStateColor = textColor.copy(alpha = 0.05f))
+                val railCorner = LocalKeyCornerRadius.current
+                val liquidRail = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+                val railCap = Modifier.clip(RoundedCornerShape(railCorner)).background(categoryColor)
                 Row(
                     Modifier.fillMaxSize().padding(scaledKeyVisualPadding())
-                        .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
-                        .background(categoryColor)
+                        .then(
+                            if (liquidRail) Modifier.liquidGlassCap(railCap, railCorner)
+                            else railCap
+                        )
                         .horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

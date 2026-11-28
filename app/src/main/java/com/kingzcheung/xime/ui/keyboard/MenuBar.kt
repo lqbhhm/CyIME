@@ -1,7 +1,10 @@
 package com.kingzcheung.xime.ui.keyboard
 
 import com.kingzcheung.xime.keyboard.QuickActionLayout
+import com.kingzcheung.xime.ui.theme.LiquidGlass
+import com.kingzcheung.xime.ui.theme.LocalMaterialPalette
 import com.kingzcheung.xime.ui.theme.VisualStyles
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
 import com.kingzcheung.xime.ui.theme.visualMaterial
 
 import androidx.compose.foundation.background
@@ -156,11 +159,21 @@ fun MenuItemButton(
     // 玻璃键盘上一整块实心格子（用户 11-09）。
     // 开启的开关用文字色作底、取反色作字，任何主题下都能一眼看出；玻璃上也留一点透。
     val glass = LocalKeyboardInputPreferences.current.frostedGlass
+    val liquidMenu = glass.enabled && LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+    val accentTint = LocalMaterialPalette.current?.accent ?: textColor
     val fill = when {
+        on && liquidMenu -> accentTint.copy(alpha = 0.34f)
         on -> if (glass.enabled) textColor.copy(alpha = MENU_ON_GLASS_ALPHA) else textColor
         else -> frostedKeyColor(bgColor, textColor, glass)
     }
-    val content = if (on) (if (textColor.luminance() > .5f) Color.Black else Color.White) else textColor
+    val content = when {
+        on && liquidMenu -> textColor
+        on -> if (textColor.luminance() > .5f) Color.Black else Color.White
+        else -> textColor
+    }
+    val tileCap = Modifier
+        .clip(RoundedCornerShape(12.dp))
+        .background(fill)
     Box(modifier.onGloballyPositioned { inlineEditor?.registerMenuSize(it.boundsInRoot()) }
         .then(if (item.toolbarItem != null && !item.hidden) Modifier.inlineQuickActionTarget(item.id) else Modifier)
         .combinedClickable(enabled = inlineEditor?.active != true, onLongClick = item.onLongClick) { item.action() }
@@ -175,20 +188,22 @@ fun MenuItemButton(
     Column(
         modifier = Modifier.fillMaxSize()
             .graphicsLayer { alpha = if (item.hidden) .58f else 1f }
-            .clip(RoundedCornerShape(12.dp))
-            .background(fill)
-            .visualMaterial(VisualStyles.current, 12.dp, level = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED)
+            .then(
+                if (liquidMenu) Modifier.liquidGlassCap(tileCap, 12.dp)
+                else tileCap.visualMaterial(VisualStyles.current, 12.dp, level = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED)
+            )
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+        val idleIconAlpha = if (liquidMenu) 0.92f else 0.7f
         if (item.toolbarItem != null) {
-            ToolbarButtonIcon(item = item.toolbarItem, tint = content.copy(alpha = if (on) 1f else 0.7f),
+            ToolbarButtonIcon(item = item.toolbarItem, tint = content.copy(alpha = if (on) 1f else idleIconAlpha),
                 modifier = Modifier.size(26.dp), active = on)
         } else if (item.textIcon != null) {
             Text(
                 text = item.textIcon,
-                color = content.copy(alpha = 0.7f),
+                color = content.copy(alpha = idleIconAlpha),
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
@@ -197,7 +212,7 @@ fun MenuItemButton(
             Icon(
                 painter = item.icon,
                 contentDescription = item.label,
-                tint = content.copy(alpha = 0.7f),
+                tint = content.copy(alpha = idleIconAlpha),
                 modifier = Modifier.size(26.dp)
             )
         }

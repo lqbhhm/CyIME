@@ -34,7 +34,7 @@ import kotlin.math.floor
 /** The decor overlay draws above the clipped keyboard card and has no touch or focus target. */
 @Composable
 internal fun PressBubbleLayer(controller: SwipeBubbleController, background: Color, text: Color,
-    accent: Color, keyboardWidth: Float) {
+    accent: Color, keyboardWidth: Float, glassRim: Boolean = false) {
     val composeView = LocalView.current
     val root = composeView.rootView
     val layer = remember(root, composeView) { PressBubbleDrawable(root, composeView) }
@@ -48,12 +48,13 @@ internal fun PressBubbleLayer(controller: SwipeBubbleController, background: Col
     }
     // 带着系统动画时长缩放的协程环境：松手淡出跟着系统「移除动画」走。
     val scope = rememberCoroutineScope()
-    DisposableEffect(controller, layer, rotation, density, referenceHeight, keyboardWidth, background, text, accent, typeface) {
+    DisposableEffect(controller, layer, rotation, density, referenceHeight, keyboardWidth, background, text, accent, typeface, glassRim) {
         var fadeJob: Job? = null
         var generation = 0
         val draw: (SwipeState, Rect) -> Unit = { state, bounds ->
             val data = if (state.isPlainPress()) measureSwipeBubble(state, bounds, background, text,
-                accent, bounds.width, keyboardWidth, density, referenceHeight, keyLabelTypeface = typeface) else null
+                accent, bounds.width, keyboardWidth, density, referenceHeight, keyLabelTypeface = typeface,
+                glassRim = glassRim) else null
             fadeJob?.cancel()
             fadeJob = null
             val current = ++generation

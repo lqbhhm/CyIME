@@ -111,9 +111,12 @@ internal fun OptionMenuCard(
     labels: Map<String, String> = emptyMap(),
 ) {
     val glass = LocalKeyboardInputPreferences.current.frostedGlass
-    // 弹窗是另一个窗口，后面没有实时模糊：按不透明画，盖住下面按键的字。
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val honorGlass = glass.enabled && remember(context) { com.kingzcheung.xime.ui.theme.HonorWindowBlur.usableFor(context) }
+    // 弹窗是另一个窗口，后面没有实时模糊：按不透明画，盖住下面按键的字；
+    // 荣耀通透设备上交由 HnVisualEffectLayout 跨窗渲染通透材质，Surface 背景保持透明避免遮挡。
     val colors = languageMenuColors(LocalKeyboardPalette.current, MaterialTheme.colorScheme.surface,
-        MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary, glass, blurBehind = false)
+        MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary, glass, blurBehind = honorGlass)
     val accent = colors.accent
     val selectedBackground = lerp(colors.surface, accent.copy(alpha = 1f), 0.22f)
     val focusIndex = highlighted ?: options.indexOf(selected).takeIf { it >= 0 }
@@ -122,11 +125,19 @@ internal fun OptionMenuCard(
     // 窄列表要放下两个字：卡片内边距 6×2 + 行内边距 12×2 + 给勾留的 20×2 + 两个 14sp 字约 32，共 108。
     // 原来 88 只剩 12dp，一个字都放不下，列表里全画成「…」。
     val menuWidth = width ?: if (shown.all { it.length <= 2 }) 108.dp else 148.dp
+    com.kingzcheung.xime.ui.theme.HonorGlassContainer(
+        enabled = honorGlass,
+        cornerRadius = CompactMenuStyle.CornerRadius,
+        widgetSize = com.hihonor.uikit.transparency.api.HnWidgetSize.SMALL,
+        interactive = false,
+        blurMode = com.hihonor.uikit.transparency.window.WindowBlurManager.BLUR_MODE_ONLY_SURFACE,
+        modifier = modifier.width(menuWidth),
+    ) {
     Surface(
-        shape = CompactMenuStyle.Shape, tonalElevation = 0.dp, shadowElevation = CompactMenuStyle.Elevation,
-        color = colors.surface, contentColor = colors.text,
-        border = if (glass.enabled) BorderStroke(1.dp, colors.text.copy(alpha = 0.14f)) else null,
-        modifier = modifier.width(menuWidth).testTag("option-menu"),
+        shape = CompactMenuStyle.Shape, tonalElevation = 0.dp, shadowElevation = if (honorGlass) 0.dp else CompactMenuStyle.Elevation,
+        color = if (honorGlass) Color.Transparent else colors.surface, contentColor = colors.text,
+        border = if (glass.enabled && !honorGlass) BorderStroke(1.dp, colors.text.copy(alpha = 0.14f)) else null,
+        modifier = Modifier.fillMaxWidth().testTag("option-menu"),
     ) {
         Column(Modifier.padding(6.dp)) {
             if (title.isNotEmpty()) {
@@ -163,6 +174,7 @@ internal fun OptionMenuCard(
                 }
             }
         }
+    }
     }
 }
 

@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -27,12 +29,16 @@ internal fun ToolTab(
     compact: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    val glass = LocalKeyboardInputPreferences.current.frostedGlass
+    val liquidTool = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
     val fill = if (selected) colors.secondaryContainer else colors.surfaceContainer
     val foreground = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
+    val radius = if (compact) 8.dp else 22.dp
+    val tabCap = Modifier
+        .clip(RoundedCornerShape(radius))
+        .background(if (compact || glass.enabled) frostedKeyColor(fill, foreground, glass) else fill)
     Box(modifier.heightIn(min = if (compact) 40.dp else 44.dp)
-        .clip(RoundedCornerShape(if (compact) 8.dp else 22.dp))
-        .background(if (compact) frostedKeyColor(fill, foreground,
-            LocalKeyboardInputPreferences.current.frostedGlass) else fill)
+        .then(if (liquidTool) Modifier.liquidGlassCap(tabCap, radius) else tabCap)
         .semantics { this.selected = selected }.clickable(onClick = onClick)
         .padding(horizontal = if (compact) 10.dp else 16.dp, vertical = if (compact) 6.dp else 10.dp), contentAlignment = Alignment.Center) {
         Text(label, color = foreground,

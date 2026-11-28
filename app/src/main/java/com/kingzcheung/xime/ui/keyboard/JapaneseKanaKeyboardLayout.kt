@@ -1,5 +1,8 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
+import com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive
+
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -286,6 +289,8 @@ internal fun KanaFlickButton(
         inlineHorizontalPreview = true,
     )
     val currentActions by rememberUpdatedState(gestureActions)
+    val honorKanaGlass = honorNativeLiquidKeysActive(frostedGlass.enabled)
+    val kanaCorner = LocalKeyCornerRadius.current
     BoxWithConstraints(
         modifier.fillMaxSize()
             .onGloballyPositioned { ctrlBounds = dragSpace.bounds(it) }
@@ -299,9 +304,10 @@ internal fun KanaFlickButton(
             }
             .pointerInput(Unit) { detectExclusiveKeyGestures { currentActions } }
             .padding(scaledKeyVisualPadding())
-            .keyGlow(Modifier.then(shadow)
-            .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
-            .background(frostedKeyColor(
+            .honorKeyGlassSlot(honorKanaGlass, kanaCorner)
+            .keyGlow(Modifier.then(if (honorKanaGlass) Modifier else shadow)
+            .clip(RoundedCornerShape(kanaCorner))
+            .background(if (honorKanaGlass) Color.Transparent else frostedKeyColor(
                 background, foreground, frostedGlass,
                 legacyStateColor = if (pressed) background.copy(alpha = 0.7f) else background,
                 pressed = pressed,

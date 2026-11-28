@@ -28,6 +28,7 @@ import kotlin.random.Random
 import com.kingzcheung.xime.ui.theme.VisualStyles
 import com.kingzcheung.xime.ui.theme.visualMaterial
 import com.kingzcheung.xime.ui.theme.liquidGlassCap
+import com.kingzcheung.xime.ui.theme.liquidGlassEdge
 
 internal const val KEY_GLOW_DURATION_MS = 500
 internal const val KEY_CAP_DURATION_MS = 235
@@ -63,9 +64,17 @@ internal fun Modifier.keyGlow(
     val visibility by rememberUpdatedState(glowVisibility.coerceIn(0f, 1f))
     val preferences = LocalKeyboardInputPreferences.current
     // 液态玻璃（玻璃开着才生效）代替按键上的视觉样式；蜂窝布局的六边形键不画（高光按圆角矩形画）。
-    val liquidCap = applyMaterial && liquid && preferences.frostedGlass.enabled && !LocalHoneycombKeys.current &&
-        com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+    // 荣耀原生液态玻璃键帽激活时：标准档只用荣耀底层材质；加强/最强档在顶层叠加细腻玻璃高光边增强水晶轮廓感。
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val honorNativeKeys = applyMaterial && liquid && !LocalHoneycombKeys.current &&
+        com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(preferences.frostedGlass.enabled)
+    val honorStrength = if (honorNativeKeys) com.kingzcheung.xime.ui.theme.LiquidGlass.strength(context) else null
+    val liquidCap = !honorNativeKeys && applyMaterial && liquid && preferences.frostedGlass.enabled && !LocalHoneycombKeys.current &&
+        com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(context)
     val paintedCap = when {
+        honorNativeKeys && honorStrength != com.kingzcheung.xime.ui.theme.LiquidGlassStrength.STANDARD ->
+            cap.liquidGlassEdge(LocalKeyCornerRadius.current)
+        honorNativeKeys -> cap
         liquidCap -> Modifier.liquidGlassCap(cap, LocalKeyCornerRadius.current)
         applyMaterial -> cap.visualMaterial(VisualStyles.current, LocalKeyCornerRadius.current, materialLevel)
         else -> cap

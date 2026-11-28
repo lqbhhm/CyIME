@@ -3,7 +3,12 @@ package com.kingzcheung.xime.ui.keyboard
 import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Typeface
+import android.graphics.fonts.Font as PlatformFont
+import android.graphics.fonts.FontFamily as PlatformFontFamily
+import android.graphics.fonts.FontStyle as PlatformFontStyle
+import android.os.Build
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import com.kingzcheung.xime.settings.KeyboardFontConfig
@@ -20,6 +25,7 @@ import java.io.File
 object AppFonts {
     private const val TAG = "AppFonts"
     private const val CHAI_PUA_FONT = "ChaiPUA-0.2.7-snow.ttf"
+    private const val GOOGLE_SANS_FONT = "fonts/GoogleSans.ttf"
 
     private var initialized = false
     private lateinit var assetManager: AssetManager
@@ -39,6 +45,80 @@ object AppFonts {
         FontFamily(Font(CHAI_PUA_FONT, assetManager))
     }
 
+    /** Google Sans（覆盖拉丁字母与数字），汉字自动回退系统字体。 */
+    private val googleSansTypeface: Typeface by lazy {
+        if (!initialized) Typeface.DEFAULT
+        else runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                buildGoogleSansTypeface(includeChaiPua = false)
+            } else {
+                Typeface.createFromAsset(assetManager, GOOGLE_SANS_FONT)
+            }
+        }.getOrElse {
+            Log.w(TAG, "Failed to load Google Sans typeface", it)
+            Typeface.DEFAULT
+        }
+    }
+
+    /** Google Sans + ChaiPUA 回退链（英文/数字用 Google Sans，五笔字根用 ChaiPUA，汉字用系统字体）。 */
+    private val googleSansWithChaiPuaTypeface: Typeface by lazy {
+        if (!initialized) Typeface.DEFAULT
+        else runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                buildGoogleSansTypeface(includeChaiPua = true)
+            } else {
+                chaiPuaTypeface
+            }
+        }.getOrElse {
+            Log.w(TAG, "Failed to load Google Sans + ChaiPUA typeface", it)
+            chaiPuaTypeface
+        }
+    }
+
+    private val googleSansFontFamily: FontFamily by lazy {
+        if (!initialized) FontFamily.Default
+        else FontFamily(googleSansTypeface)
+    }
+
+    private val googleSansWithChaiPuaFontFamily: FontFamily by lazy {
+        if (!initialized) FontFamily.Default
+        else FontFamily(googleSansWithChaiPuaTypeface)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun buildGoogleSansTypeface(includeChaiPua: Boolean): Typeface {
+        val weights = intArrayOf(
+            PlatformFontStyle.FONT_WEIGHT_NORMAL,
+            PlatformFontStyle.FONT_WEIGHT_MEDIUM,
+            PlatformFontStyle.FONT_WEIGHT_SEMI_BOLD,
+            PlatformFontStyle.FONT_WEIGHT_BOLD,
+        )
+        val gsBuilder = PlatformFontFamily.Builder(
+            PlatformFont.Builder(assetManager, GOOGLE_SANS_FONT)
+                .setWeight(weights[0])
+                .setSlant(PlatformFontStyle.FONT_SLANT_UPRIGHT)
+                .setFontVariationSettings("'wght' ${weights[0]}")
+                .build()
+        )
+        for (i in 1 until weights.size) {
+            gsBuilder.addFont(
+                PlatformFont.Builder(assetManager, GOOGLE_SANS_FONT)
+                    .setWeight(weights[i])
+                    .setSlant(PlatformFontStyle.FONT_SLANT_UPRIGHT)
+                    .setFontVariationSettings("'wght' ${weights[i]}")
+                    .build()
+            )
+        }
+        val builder = Typeface.CustomFallbackBuilder(gsBuilder.build())
+        if (includeChaiPua) {
+            val chaiFamily = PlatformFontFamily.Builder(
+                PlatformFont.Builder(assetManager, CHAI_PUA_FONT).build()
+            ).build()
+            builder.addCustomFallback(chaiFamily)
+        }
+        return builder.setSystemFallback("sans-serif").build()
+    }
+
     // ── 自定义字体缓存 ──
     // Typeface 用于 native Canvas 绘制（如 SwipeBubble）
     private var _keyTypeface: Typeface? = null
@@ -56,7 +136,7 @@ object AppFonts {
     private var _keyFontTypeface: Typeface? = null
 
     /** 按键主字 Typeface */
-    val keyTypeface: Typeface get() = _keyTypeface ?: Typeface.DEFAULT
+    val keyTypeface: Typeface get() = _keyTypeface ?: googleSansTypeface
     /** 按键主字粗体 Typeface（用于编辑键盘方向标签等） */
     val keyFontTypeface: Typeface get() {
         val cached = _keyFontTypeface
@@ -66,20 +146,20 @@ object AppFonts {
         return created
     }
     /** 字根标签 Typeface */
-    val keyLabelTypeface: Typeface get() = _keyLabelTypeface ?: chaiPuaTypeface
+    val keyLabelTypeface: Typeface get() = _keyLabelTypeface ?: googleSansWithChaiPuaTypeface
     /** 候选项 Typeface */
-    val candidateTypeface: Typeface get() = _candidateTypeface ?: Typeface.DEFAULT
+    val candidateTypeface: Typeface get() = _candidateTypeface ?: googleSansTypeface
     /** 注释 Typeface */
-    val commentTypeface: Typeface get() = _commentTypeface ?: Typeface.DEFAULT
+    val commentTypeface: Typeface get() = _commentTypeface ?: googleSansTypeface
 
     /** 按键主字 FontFamily */
-    val keyFontFamily: FontFamily get() = _keyFontFamily ?: FontFamily.Default
+    val keyFontFamily: FontFamily get() = _keyFontFamily ?: googleSansFontFamily
     /** 字根标签 FontFamily */
-    val keyLabelFontFamily: FontFamily get() = _keyLabelFontFamily ?: chaiPuaFontFamily
+    val keyLabelFontFamily: FontFamily get() = _keyLabelFontFamily ?: googleSansWithChaiPuaFontFamily
     /** 候选项 FontFamily */
-    val candidateFontFamily: FontFamily get() = _candidateFontFamily ?: FontFamily.Default
+    val candidateFontFamily: FontFamily get() = _candidateFontFamily ?: googleSansFontFamily
     /** 注释 FontFamily */
-    val commentFontFamily: FontFamily get() = _commentFontFamily ?: FontFamily.Default
+    val commentFontFamily: FontFamily get() = _commentFontFamily ?: googleSansFontFamily
 
     fun initialize(context: Context) {
         if (initialized) return

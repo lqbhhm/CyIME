@@ -1,5 +1,8 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.honorKeyGlassSlot
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -462,16 +465,23 @@ private fun StrokeKeyboardContent(
             modifier = Modifier.fillMaxHeight().weight(NineGridFrame.SIDE),
             verticalArrangement = Arrangement.Top
         ) {
+            val strokeRailCorner = LocalKeyCornerRadius.current
+            val honorStrokeRailGlass = com.kingzcheung.xime.ui.theme.honorNativeLiquidKeysActive(frostedGlass.enabled)
+            val liquidStrokeRail = !honorStrokeRailGlass && frostedGlass.enabled &&
+                com.kingzcheung.xime.ui.theme.LiquidGlass.enabled(androidx.compose.ui.platform.LocalContext.current)
+            val strokeRailCap = Modifier
+                .then(if (honorStrokeRailGlass) Modifier else symbolPanelShadowModifier)
+                .clip(RoundedCornerShape(strokeRailCorner))
+                .background(if (honorStrokeRailGlass) Color.Transparent else frostedKeyColor(keyBackgroundColor, keyTextColor, frostedGlass))
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .weight(NineGridFrame.SIDE_PANEL_ROWS)
                     .padding(scaledKeyVisualPadding())
+                    .honorKeyGlassSlot(honorStrokeRailGlass, strokeRailCorner)
                     // 键缝动效：左栏不是键，按它不画；登记位置是为了线能绕着它走。
                     .then(keyGapLightSource(GapLightKind.NONE))
-                    .then(symbolPanelShadowModifier)
-                    .clip(RoundedCornerShape(LocalKeyCornerRadius.current))
-                    .background(frostedKeyColor(keyBackgroundColor, keyTextColor, frostedGlass))
+                    .then(if (liquidStrokeRail) Modifier.liquidGlassCap(strokeRailCap, strokeRailCorner) else strokeRailCap)
             ) {
                 // 和九键左栏一样：一屏四格，多出的上下滑，右缘有滚动条；末尾一格「编辑」打开「按键符号 → 笔画侧栏」（11-18 贡献者）。
                 BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -745,13 +755,13 @@ private fun StrokeSymbolItem(
             },
         contentAlignment = Alignment.Center
     ) {
-        val fittedSize = keyLabelSizeSp(text, fontSize.value, maxWidth.value, maxHeight.value, LocalDensity.current.fontScale)
+        val fittedSize = keyLabelSizeSp(text, (fontSize.value * 1.25f).coerceAtLeast(17f), maxWidth.value, maxHeight.value, LocalDensity.current.fontScale)
         Text(
             text = if (preserveWidth) text else punctuationKeyLabel(text),
             color = textColor,
             fontSize = fittedSize.sp,
             lineHeight = (fittedSize * 1.2f).sp,
-            fontWeight = FontWeight.Normal,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
             fontFamily = AppFonts.candidateFontFamily

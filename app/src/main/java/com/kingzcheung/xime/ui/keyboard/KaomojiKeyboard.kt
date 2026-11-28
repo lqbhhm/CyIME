@@ -1,5 +1,7 @@
 package com.kingzcheung.xime.ui.keyboard
 
+import com.kingzcheung.xime.ui.theme.liquidGlassCap
+
 import com.kingzcheung.xime.ui.theme.KeyShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -92,6 +94,8 @@ internal fun KaomojiKeyboard(onSelect: (String) -> Unit, modifier: Modifier = Mo
             val gridWidth = with(density) { (maxWidth - 8.dp).toPx() }
             val gap = with(density) { 4.dp.toPx() }
             val padding = with(density) { 14.dp.toPx() }
+            val liquidKaomoji = com.kingzcheung.xime.ui.theme.LiquidGlass.surfacesOn()
+            val kaomojiCorner = KeyShapes.current.radius(8.dp)
             LazyVerticalGrid(GridCells.Adaptive(112.dp), Modifier.fillMaxSize().testTag("kaomoji-grid"),
             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -100,8 +104,14 @@ internal fun KaomojiKeyboard(onSelect: (String) -> Unit, modifier: Modifier = Mo
                 val needed = (widths[face] ?: 0) + padding
                 GridItemSpan(ceil((needed + gap) / (cell + gap)).toInt().coerceIn(1, maxLineSpan))
             }) { face ->
-                Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).clip(RoundedCornerShape(KeyShapes.current.radius(8.dp)))
-                    .background(textColor.copy(alpha = .08f)).testTag("kaomoji:$face").clickable {
+                val kaomojiCap = Modifier.clip(RoundedCornerShape(kaomojiCorner))
+                    .background(textColor.copy(alpha = if (liquidKaomoji) .04f else .08f))
+                Box(Modifier.fillMaxWidth().heightIn(min = 40.dp)
+                    .then(
+                        if (liquidKaomoji) Modifier.liquidGlassCap(kaomojiCap, kaomojiCorner)
+                        else kaomojiCap
+                    )
+                    .testTag("kaomoji:$face").clickable {
                         val updated = RecentUsageStore.record(context, RecentUsageStore.KEY_RECENT_KAOMOJI, face)
                         if (pager.settledPage != 0) recent = updated
                         if (picked.size >= 32) picked.removeFirst()
