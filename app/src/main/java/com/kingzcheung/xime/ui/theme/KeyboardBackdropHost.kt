@@ -44,12 +44,15 @@ internal fun keyboardBackdropFrame(
     requestedHeightPx: Int,
     cardTopInWindow: Float? = null,
 ): KeyboardBackdropFrame {
-    // Insets can resize the IME host and its card in separate passes. Keep the image
-    // over the measured card as well as the bottom padding/navigation strip.
-    val measuredHeight = cardTopInWindow?.let { ceil(hostOrigin.y + hostSize.height - it).toInt() } ?: 0
-    val height = maxOf(requestedHeightPx, measuredHeight).coerceIn(0, hostSize.height.coerceAtLeast(0))
+    // Insets / system autofill / password transitions can move the card's top above a stale hostOrigin
+    // or resize host and card in separate passes. Keep the backdrop reaching cardTopInWindow whenever known.
+    val hostBottom = hostOrigin.y + hostSize.height
+    val measuredHeight = cardTopInWindow?.let { ceil(hostBottom - it).toInt().coerceAtLeast(0) } ?: 0
+    val maxHeight = if (cardTopInWindow != null) maxOf(hostSize.height, measuredHeight).coerceAtLeast(0)
+        else hostSize.height.coerceAtLeast(0)
+    val height = maxOf(requestedHeightPx, measuredHeight).coerceIn(0, maxHeight)
     return KeyboardBackdropFrame(
-        hostOrigin + Offset(0f, (hostSize.height - height).toFloat()),
+        Offset(hostOrigin.x, hostBottom - height.toFloat()),
         IntSize(hostSize.width.coerceAtLeast(0), height),
     )
 }

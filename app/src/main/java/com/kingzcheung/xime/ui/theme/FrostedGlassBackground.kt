@@ -95,11 +95,17 @@ internal fun Modifier.frostedGlassBackground(
             val image = shared.image?.takeIf { shared.opacity > 0f }
             val draw: (DrawScope.() -> Unit)? = if (image == null) null else ({
                 if (shared.frame.size.width > 0 && shared.frame.size.height > 0) {
-                    val offset = shared.frame.offsetIn(originState.value)
+                    val rawOffset = shared.frame.offsetIn(originState.value)
+                    // 系统自动填充/密码条切换时若 shared.frame.origin.y 暂时低于卡片顶边，向上贴齐避免候选栏露黑条。
+                    val drawOffset = Offset(rawOffset.x, minOf(rawOffset.y, 0f))
+                    val drawSize = IntSize(
+                        shared.frame.size.width,
+                        maxOf(shared.frame.size.height, kotlin.math.ceil(size.height - drawOffset.y).toInt()),
+                    )
                     // 不在这里裁成卡片大小：图层按整窗的 frame 平移、缩放，卡片比窗口窄时（横屏调窄）
                     // 裁过的图挪不了那么远，边上露底色。外面那层 clipToBounds 在变形之后再裁。
-                    translate(offset.x, offset.y) {
-                        drawImage(image, dstSize = shared.frame.size, alpha = shared.opacity,
+                    translate(drawOffset.x, drawOffset.y) {
+                        drawImage(image, dstSize = drawSize, alpha = shared.opacity,
                             filterQuality = FilterQuality.Medium)
                     }
                 }
@@ -114,17 +120,22 @@ internal fun Modifier.frostedGlassBackground(
                 val image = shared.image?.takeIf { shared.frame.size.width > 0 && shared.frame.size.height > 0 }
                 if (image == null) drawRect(shared.fallback, alpha = shared.opacity)
                 else {
-                    val offset = shared.frame.offsetIn(origin)
+                    val rawOffset = shared.frame.offsetIn(origin)
+                    val offset = Offset(rawOffset.x, minOf(rawOffset.y, 0f))
+                    val drawSize = IntSize(
+                        shared.frame.size.width,
+                        maxOf(shared.frame.size.height, kotlin.math.ceil(size.height - offset.y).toInt()),
+                    )
                     // The window/inset frame and this surface may move on different layout passes.
                     // Tint only uncovered pixels so translucent glass is composited exactly once.
-                    clipRect(offset.x, offset.y, offset.x + shared.frame.size.width,
-                        offset.y + shared.frame.size.height, androidx.compose.ui.graphics.ClipOp.Difference) {
+                    clipRect(offset.x, offset.y, offset.x + drawSize.width,
+                        offset.y + drawSize.height, androidx.compose.ui.graphics.ClipOp.Difference) {
                         drawRect(shared.fallback, alpha = shared.opacity)
                     }
                     if (imageSlot == null) clipRect {
                         withSharedBackdropMotion(shared, offset) {
                             translate(offset.x, offset.y) {
-                                drawImage(image, dstSize = shared.frame.size, alpha = shared.opacity,
+                                drawImage(image, dstSize = drawSize, alpha = shared.opacity,
                                     filterQuality = FilterQuality.Medium)
                             }
                         }
