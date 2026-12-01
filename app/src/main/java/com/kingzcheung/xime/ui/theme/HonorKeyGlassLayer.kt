@@ -1,6 +1,10 @@
 package com.kingzcheung.xime.ui.theme
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
@@ -43,10 +47,38 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
         val views = ArrayList<HnVisualEffectLayout>(36)
         val appliedRadius = HashMap<HnVisualEffectLayout, Float>(36)
         var dirty = false
+        /** 新建 HnVisualEffectLayout 后的暖机兜底帧数，避免荣耀 SDK 首次异步 post 前 1~2 帧透黑。 */
+        var warmUpFrames = 0
     }
 
     private val buckets = LinkedHashMap<String, LayoutBucket>(6)
     private val layerOrigin = IntArray(2)
+    private val warmUpRect = RectF()
+    private val warmUpFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(62, 235, 240, 246)
+    }
+    private val warmUpStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = context.resources.displayMetrics.density.coerceAtLeast(1f)
+        color = Color.argb(56, 255, 255, 255)
+    }
+    private var warmUpTickScheduled = false
+    private val warmUpTick = Runnable {
+        warmUpTickScheduled = false
+        if (disposed) return@Runnable
+        var anyRemaining = false
+        for (bucket in buckets.values) {
+            if (bucket.warmUpFrames > 0) {
+                bucket.warmUpFrames--
+                if (bucket.warmUpFrames > 0) anyRemaining = true
+            }
+        }
+        invalidate()
+        if (anyRemaining) {
+            scheduleWarmUpTick()
+        }
+    }
 
     private var activeBucketKey: String = DEFAULT_BUCKET
     private var hostVisible = true
@@ -75,8 +107,33 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
         isFocusableInTouchMode = false
         clipChildren = false
         clipToPadding = false
+        setWillNotDraw(false)
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         visibility = View.GONE
+    }
+
+    private fun scheduleWarmUpTick() {
+        if (warmUpTickScheduled || disposed) return
+        warmUpTickScheduled = true
+        postOnAnimation(warmUpTick)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (disposed || !hostVisible || overlaySuppressed) return
+        val bucket = buckets[activeBucketKey] ?: return
+        if (bucket.warmUpFrames <= 0 || bucket.entries.isEmpty()) return
+        getLocationInWindow(layerOrigin)
+        val originX = layerOrigin[0]
+        val originY = layerOrigin[1]
+        for (rect in bucket.entries.values) {
+            val left = (rect.left - originX).toFloat()
+            val top = (rect.top - originY).toFloat()
+            warmUpRect.set(left, top, left + rect.width, top + rect.height)
+            val radius = rect.cornerRadiusPx.coerceAtMost(minOf(rect.width, rect.height) / 2f)
+            canvas.drawRoundRect(warmUpRect, radius, radius, warmUpFillPaint)
+            canvas.drawRoundRect(warmUpRect, radius, radius, warmUpStrokePaint)
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -183,6 +240,8 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
     fun dispose() {
         disposed = true
         anyDirty = false
+        warmUpTickScheduled = false
+        removeCallbacks(warmUpTick)
         viewTreeObserver.removeOnPreDrawListener(preDrawListener)
         for (bucket in buckets.values) {
             bucket.entries.clear()
@@ -321,6 +380,10 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
                 bucket.views[fallbackCursor++]
             } else {
                 layoutChanged = true
+                if (!isChrome) {
+                    bucket.warmUpFrames = WARM_UP_FRAMES
+                    scheduleWarmUpTick()
+                }
                 obtainBucketSlot(bucket, bucket.views.size)
             }
         }
@@ -385,6 +448,7 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
         const val CHROME_BUCKET = "chrome"
         private const val MAX_LAYOUT_SLOTS = 42
         private const val MAX_CHROME_SLOTS = 8
+        private const val WARM_UP_FRAMES = 2
     }
 }
 
