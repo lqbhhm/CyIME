@@ -253,11 +253,70 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
     }
 
     private fun syncBucket(bucket: LayoutBucket, originX: Int, originY: Int, isChrome: Boolean) {
+        if (!isChrome && bucket.entries.isEmpty() && bucket.views.isNotEmpty()) {
+            // 刚切回已缓存的主布局桶时，旧组合项已被 onDispose 注销、新组合项的 onGloballyPositioned
+            // 可能仍在同一帧排布中；保留已对齐的缓存视图，避免 1 帧闪烁。
+            return
+        }
         val maxSlots = if (isChrome) MAX_CHROME_SLOTS else MAX_LAYOUT_SLOTS
-        var index = 0
+        val rects = ArrayList<SlotRect>(minOf(bucket.entries.size, maxSlots))
         for (rect in bucket.entries.values) {
-            if (index >= maxSlots) break
-            val view = obtainBucketSlot(bucket, index) ?: break
+            if (rects.size >= maxSlots) break
+            rects.add(rect)
+        }
+        val existingCount = bucket.views.size
+        val viewUsed = BooleanArray(existingCount)
+        val assignedView = arrayOfNulls<HnVisualEffectLayout>(rects.size)
+
+        // 第一轮：精确匹配位置与宽高，确保切回已缓存布局时 0 次 layoutParams 写入、0 次荣耀 SDK 重算。
+        for (r in rects.indices) {
+            val rect = rects[r]
+            val localLeft = rect.left - originX
+            val localTop = rect.top - originY
+            for (v in 0 until existingCount) {
+                if (viewUsed[v]) continue
+                val lp = bucket.views[v].layoutParams as? LayoutParams ?: continue
+                if (lp.width == rect.width && lp.height == rect.height &&
+                    lp.leftMargin == localLeft && lp.topMargin == localTop
+                ) {
+                    viewUsed[v] = true
+                    assignedView[r] = bucket.views[v]
+                    break
+                }
+            }
+        }
+        // 第二轮：按相同宽高匹配，仅调整 margin，避免触发 HnVisualEffectLayout 跨尺寸重算。
+        for (r in rects.indices) {
+            if (assignedView[r] != null) continue
+            val rect = rects[r]
+            for (v in 0 until existingCount) {
+                if (viewUsed[v]) continue
+                val lp = bucket.views[v].layoutParams as? LayoutParams ?: continue
+                if (lp.width == rect.width && lp.height == rect.height) {
+                    viewUsed[v] = true
+                    assignedView[r] = bucket.views[v]
+                    break
+                }
+            }
+        }
+        // 第三轮：复用剩余空闲槽位，或按需新建。
+        var fallbackCursor = 0
+        for (r in rects.indices) {
+            if (assignedView[r] != null) continue
+            while (fallbackCursor < existingCount && viewUsed[fallbackCursor]) {
+                fallbackCursor++
+            }
+            assignedView[r] = if (fallbackCursor < existingCount) {
+                viewUsed[fallbackCursor] = true
+                bucket.views[fallbackCursor++]
+            } else {
+                obtainBucketSlot(bucket, bucket.views.size)
+            }
+        }
+
+        for (r in rects.indices) {
+            val view = assignedView[r] ?: continue
+            val rect = rects[r]
             val localLeft = rect.left - originX
             val localTop = rect.top - originY
             val lp = (view.layoutParams as? LayoutParams) ?: LayoutParams(rect.width, rect.height)
@@ -278,11 +337,10 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
             if (view.visibility != View.VISIBLE) {
                 view.visibility = View.VISIBLE
             }
-            index++
         }
-        for (i in index until bucket.views.size) {
-            if (bucket.views[i].visibility != View.GONE) {
-                bucket.views[i].visibility = View.GONE
+        for (v in 0 until existingCount) {
+            if (!viewUsed[v] && bucket.views[v].visibility != View.GONE) {
+                bucket.views[v].visibility = View.GONE
             }
         }
     }
@@ -319,6 +377,32 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
 
 internal val LocalHonorKeyGlassRegistry = staticCompositionLocalOf<HonorKeyGlassLayer?> { null }
 internal val LocalHonorGlassBucket = staticCompositionLocalOf { HonorKeyGlassLayer.DEFAULT_BUCKET }
+
+/**
+ * 为不同几何结构的键盘分配独立荣耀液态玻璃桶键。
+ *
+ * 注意：九键拼音（T9Pinyin）、英文 26 键（English）、中文全键/假名（Chinese + layoutKind）与笔画
+ * 共享 `KeyboardPage.Main(MainType.FULL)`，必须细分到各自独立桶，否则中英切换会强行缩放旧桶的
+ * `HnVisualEffectLayout`，触发荣耀 SDK 异步重算卡顿并残留旧尺寸胶囊遮罩。
+ */
+internal fun honorGlassBucketKey(
+    page: com.kingzcheung.xime.keyboard.KeyboardPage,
+    keyboardState: com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState,
+    layoutKind: com.kingzcheung.xime.settings.LayoutKind,
+): String = when (page) {
+    is com.kingzcheung.xime.keyboard.KeyboardPage.Panel -> "panel:${page.type.name}"
+    is com.kingzcheung.xime.keyboard.KeyboardPage.Main -> {
+        if (page.type == com.kingzcheung.xime.keyboard.MainType.FULL) {
+            when (keyboardState) {
+                is com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.Chinese -> "main:Chinese:${layoutKind.name}"
+                else -> "main:${keyboardState::class.simpleName}"
+            }
+        } else {
+            "main:${page.type.name}"
+        }
+    }
+    else -> page.toString()
+}
 
 /**
  * 将按键/胶囊的视觉区域登记到 [HonorKeyGlassLayer] 对应布局桶。

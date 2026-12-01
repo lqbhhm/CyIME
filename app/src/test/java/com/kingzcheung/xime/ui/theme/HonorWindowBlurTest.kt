@@ -47,4 +47,22 @@ class HonorWindowBlurTest {
         assertEquals(HnWidgetSize.SMALL, HonorWindowBlur.widgetSizeForRole("preedit-bubble"))
         assertEquals(HnWidgetSize.SMALL, HonorWindowBlur.widgetSizeForRole("language-menu"))
     }
+
+    @Test
+    fun honorGlassBucketKeySeparatesFullLayouts() {
+        val fullPage = com.kingzcheung.xime.keyboard.KeyboardPage.Main(com.kingzcheung.xime.keyboard.MainType.FULL)
+        val t9 = honorGlassBucketKey(fullPage, com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.T9Pinyin, com.kingzcheung.xime.settings.LayoutKind.T9)
+        val en = honorGlassBucketKey(fullPage, com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.English, com.kingzcheung.xime.settings.LayoutKind.T9)
+        val zhQwerty = honorGlassBucketKey(fullPage, com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.Chinese, com.kingzcheung.xime.settings.LayoutKind.ALPHABETIC)
+        val kana = honorGlassBucketKey(fullPage, com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.Chinese, com.kingzcheung.xime.settings.LayoutKind.KANA_KEYPAD)
+        val num = honorGlassBucketKey(
+            com.kingzcheung.xime.keyboard.KeyboardPage.Panel(
+                com.kingzcheung.xime.keyboard.PanelType.NUMBER,
+                com.kingzcheung.xime.keyboard.MainType.FULL,
+            ),
+            com.kingzcheung.xime.ui.keyboard.KeyboardLayoutState.Number,
+            com.kingzcheung.xime.settings.LayoutKind.T9,
+        )
+        assertEquals(5, setOf(t9, en, zhQwerty, kana, num).size)
+    }
 }
