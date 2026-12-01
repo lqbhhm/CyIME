@@ -58,7 +58,12 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
     private val preDrawListener = android.view.ViewTreeObserver.OnPreDrawListener {
         if (anyDirty && !disposed) {
             anyDirty = false
-            syncVisibleBucketsNow()
+            val layoutChanged = syncVisibleBucketsNow()
+            if (layoutChanged) {
+                // 新建或调整了 HnVisualEffectLayout 的尺寸/位置：取消本次未完成测量的绘制，
+                // 让 ViewRootImpl 在同一 VSync 内先 measure/layout 再绘制，消除新桶首帧闪黑。
+                return@OnPreDrawListener false
+            }
         }
         true
     }
@@ -230,34 +235,39 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun syncVisibleBucketsNow() {
+    private fun syncVisibleBucketsNow(): Boolean {
         if (disposed || !hostVisible || overlaySuppressed) {
             updateBucketVisibilities()
-            return
+            return false
         }
         if (!HonorWindowBlur.usableFor(context)) {
             visibility = View.GONE
-            return
+            return false
         }
         getLocationInWindow(layerOrigin)
         val originX = layerOrigin[0]
         val originY = layerOrigin[1]
 
+        var layoutChanged = false
         for ((key, bucket) in buckets) {
             if (key != activeBucketKey && key != CHROME_BUCKET) continue
             if (!bucket.dirty) continue
             bucket.dirty = false
-            syncBucket(bucket, originX, originY, isChrome = key == CHROME_BUCKET)
+            if (syncBucket(bucket, originX, originY, isChrome = key == CHROME_BUCKET)) {
+                layoutChanged = true
+            }
         }
         updateBucketVisibilities()
+        return layoutChanged
     }
 
-    private fun syncBucket(bucket: LayoutBucket, originX: Int, originY: Int, isChrome: Boolean) {
+    private fun syncBucket(bucket: LayoutBucket, originX: Int, originY: Int, isChrome: Boolean): Boolean {
         if (!isChrome && bucket.entries.isEmpty() && bucket.views.isNotEmpty()) {
             // 刚切回已缓存的主布局桶时，旧组合项已被 onDispose 注销、新组合项的 onGloballyPositioned
             // 可能仍在同一帧排布中；保留已对齐的缓存视图，避免 1 帧闪烁。
-            return
+            return false
         }
+        var layoutChanged = false
         val maxSlots = if (isChrome) MAX_CHROME_SLOTS else MAX_LAYOUT_SLOTS
         val rects = ArrayList<SlotRect>(minOf(bucket.entries.size, maxSlots))
         for (rect in bucket.entries.values) {
@@ -310,6 +320,7 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
                 viewUsed[fallbackCursor] = true
                 bucket.views[fallbackCursor++]
             } else {
+                layoutChanged = true
                 obtainBucketSlot(bucket, bucket.views.size)
             }
         }
@@ -328,6 +339,7 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
                 lp.leftMargin = localLeft
                 lp.topMargin = localTop
                 view.layoutParams = lp
+                layoutChanged = true
             }
             val clampedCorner = rect.cornerRadiusPx.coerceAtMost(minOf(rect.width, rect.height) / 2f)
             if (bucket.appliedRadius[view] != clampedCorner) {
@@ -343,6 +355,7 @@ internal class HonorKeyGlassLayer(context: Context) : FrameLayout(context) {
                 bucket.views[v].visibility = View.GONE
             }
         }
+        return layoutChanged
     }
 
     private fun obtainBucketSlot(bucket: LayoutBucket, index: Int): HnVisualEffectLayout? {

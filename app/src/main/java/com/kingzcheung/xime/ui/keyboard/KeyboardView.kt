@@ -251,6 +251,16 @@ fun KeyboardView(
     (page as? KeyboardPage.Overlay)?.let { if (retainedOverlay != it) retainedOverlay = it }
     val textLayout by viewModel.lastMainLayout.collectAsStateWithLifecycle()
     val candidatePageExpanded by viewModel.candidatePageExpanded.collectAsStateWithLifecycle()
+    val honorGlassRegistry = com.kingzcheung.xime.ui.theme.LocalHonorKeyGlassRegistry.current
+    val mainHonorGlassBucket = com.kingzcheung.xime.ui.theme.honorGlassBucketKey(
+        page = page,
+        keyboardState = keyboardState,
+        layoutKind = state.inputProfile.layout.kind,
+    )
+    val activeHonorGlassBucket = if (candidatePageExpanded) "expanded_candidates" else mainHonorGlassBucket
+    SideEffect {
+        honorGlassRegistry?.setActiveBucket(activeHonorGlassBucket)
+    }
     var candidatePageOpening by remember { mutableIntStateOf(0) }
     val candidateStripExtended by viewModel.candidateStripExtended.collectAsStateWithLifecycle()
     // 符号页与数字页同属键盘页：直接换页，不走工具覆盖层的揭幕动画，也不在动画期间吞掉点击。
@@ -2231,6 +2241,7 @@ fun KeyboardView(
                             LocalSuppressCursorMove provides suppressCursorMove,
                             // 符号页收起时主键盘从「返回」那个位置扩开（键缝动效的切换扩散，用户 11-22）。
                             LocalKeyboardCoveredBySymbols provides symbolPageShown,
+                            com.kingzcheung.xime.ui.theme.LocalHonorGlassBucket provides mainHonorGlassBucket,
                         ) {
                             KeyboardLayoutScreen(
                                 keyboardState = keyboardState,

@@ -2344,16 +2344,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 // 尺寸调整中的透明度控制整块键盘；玻璃表面参数仍由独立设置管理。
                 val keyboardLayerOpacity = state.keyboardOpacity
                 val page by keyboardViewModel.page.collectAsState(com.kingzcheung.xime.keyboard.KeyboardPage.Main(com.kingzcheung.xime.keyboard.MainType.FULL))
-                val keyboardState by keyboardViewModel.keyboardState.collectAsState()
-                val candidatePageExpanded by keyboardViewModel.candidatePageExpanded.collectAsState()
-                val mainGlassBucket = com.kingzcheung.xime.ui.theme.honorGlassBucketKey(
-                    page = page,
-                    keyboardState = keyboardState,
-                    layoutKind = state.inputProfile.layout.kind,
-                )
-                androidx.compose.runtime.CompositionLocalProvider(
-                    com.kingzcheung.xime.ui.theme.LocalHonorGlassBucket provides mainGlassBucket,
-                ) {
                 LaunchedEffect(page) {
                     if ((page as? KeyboardPage.Overlay)?.route !is OverlayRoute.Clipboard && clipboardKeyboard.active) {
                         clipboardKeyboard.reset()
@@ -2399,7 +2389,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                         page is KeyboardPage.Overlay || state.clipboardSearchVisible ||
                         state.showKeyboardResize || state.isCompact || state.voiceCollapsed
                     honorKeyGlassLayer?.setOverlaySuppressed(suppressHonorKeyGlass)
-                    honorKeyGlassLayer?.setActiveBucket(if (candidatePageExpanded) "expanded_candidates" else mainGlassBucket)
                     honorKeyGlassLayer?.setStrength(
                         com.kingzcheung.xime.ui.theme.LiquidGlass.strength(this@XimeInputMethodService),
                     )
@@ -3250,7 +3239,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                       }
                  }
              }
-         } } } }
+         } } }
         
         }
         keyboardContainer.addView(composeView)
